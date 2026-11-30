@@ -267,14 +267,14 @@
     <div class="card-body">
       <div class="scrollwrap"><table id="tblCompare"></table></div>
       <div>
-        <p class="group-title">依實際銷售速度推估</p>
+        <div class="card-head" style="margin-bottom:10px"><div><p class="group-title" style="margin:0">依實際銷售速度推估</p><span class="hint" id="pj-status"></span></div><button class="btn small" id="pj-auto" type="button">依最新資料帶入</button></div>
         <div class="field-grid">
           <div class="field"><label for="pj-asOf">資料截止日</label><input type="date" id="pj-asOf"></div>
           <div class="field"><label for="pj-sold">截至當日累計售出（全聯）</label><input type="number" id="pj-sold" step="1" min="0"></div>
-          <div class="field"><label for="pj-base">DM 前日均</label><input type="number" id="pj-base" step="5" min="0"><span class="hint">11/16–24 實際 193</span></div>
-          <div class="field"><label for="pj-dmStart">DM 特價期間</label><input type="date" id="pj-dmStart"><input type="date" id="pj-dmEnd"></div>
-          <div class="field"><label for="pj-dm">DM 週日均</label><input type="number" id="pj-dm" step="10" min="0"></div>
-          <div class="field"><label for="pj-post">DM 後日均</label><input type="number" id="pj-post" step="10" min="0"></div>
+          <div class="field"><label for="pj-base">DM 前日均</label><input type="number" id="pj-base" step="5" min="0"><span class="hint">自動帶入：DM 開始前 14 天平均</span></div>
+          <div class="field"><label for="pj-dmStart">DM 特價期間（$169）</label><input type="date" id="pj-dmStart"><input type="date" id="pj-dmEnd"></div>
+          <div class="field"><label for="pj-dm">DM 期間日均</label><input type="number" id="pj-dm" step="10" min="0"></div>
+          <div class="field"><label for="pj-post">DM 後日均</label><input type="number" id="pj-post" step="10" min="0"><span class="hint">自動帶入：同 DM 前水準（保守）</span></div>
           <div class="field"><label for="pj-end">推估到</label><input type="date" id="pj-end"><span class="hint">火鍋季到 2 月底</span></div>
           <div class="field"><label for="pj-clear">剩貨處理</label><label style="display:flex;gap:6px;align-items:center;font-weight:600;color:var(--ink)"><input type="checkbox" id="pj-clear"> 由電商／團購以上方實收出清</label><span class="hint">不勾則剩貨全數認列損耗</span></div>
         </div>
@@ -632,7 +632,7 @@
     sell: 90,
     plan: "13k",
     b2: { add:3000, broken:100, ec:500, ecPrice:102.5, order:"2026-12-05", arrive:"2027-01-25", payDays:45 },
-    proj: { asOf:"2026-11-24", sold:5167, base:193, dmStart:"2026-11-27", dmEnd:"2026-12-03", dm:400, post:250, end:"2027-02-28", clear:true },
+    proj: { asOf:"2026-11-29", sold:6233, base:148, dmStart:"2026-11-20", dmEnd:"2026-12-17", dm:232, post:148, end:"2027-02-28", clear:true, auto:true },
     endDate: "2027-01-31",
     showTax: false
   };
@@ -656,6 +656,7 @@
     if (s.reverseShare == null) s.reverseShare = 0;
     ["b2","proj"].forEach(function(k){ var d = clone(DEFAULTS[k]); Object.keys(d).forEach(function(f){ if (s[k] && s[k][f] != null) d[f] = s[k][f]; }); s[k] = d; });
     if (s.plan !== "16k") s.plan = "13k";
+    if (s.proj.dmStart === "2026-11-27"){ s.proj.dmStart = DEFAULTS.proj.dmStart; s.proj.dmEnd = DEFAULTS.proj.dmEnd; s.proj.auto = true; }
     s.skus.forEach(function(k, i){
       if (k.aliases == null && DEFAULTS.skus[i] && DEFAULTS.skus[i].name === k.name) k.aliases = DEFAULTS.skus[i].aliases;
       if (k.aliases == null) k.aliases = "";
@@ -888,11 +889,12 @@
       $("b2-" + k).addEventListener("change", function(e){ if (e.target.value){ state.b2[k] = e.target.value; update(); } });
     });
     ["sold","base","dm","post"].forEach(function(k){
-      $("pj-" + k).addEventListener("input", function(e){ state.proj[k] = parseFloat(e.target.value) || 0; update(); });
+      $("pj-" + k).addEventListener("input", function(e){ state.proj[k] = parseFloat(e.target.value) || 0; if (k === "sold" || k === "dm" || k === "post") state.proj.auto = false; update(); });
     });
     ["asOf","dmStart","dmEnd","end"].forEach(function(k){
-      $("pj-" + k).addEventListener("change", function(e){ if (e.target.value){ state.proj[k] = e.target.value; update(); } });
+      $("pj-" + k).addEventListener("change", function(e){ if (e.target.value){ state.proj[k] = e.target.value; if (k === "asOf") state.proj.auto = false; update(); } });
     });
+    $("pj-auto").addEventListener("click", function(){ state.proj.auto = true; update(); });
     $("pj-clear").addEventListener("change", function(e){ state.proj.clear = e.target.checked; update(); });
     $("btnAddExtra").addEventListener("click", function(){ state.extras.push({ name:"其他費用", amt:0 }); renderExtras(); update(); });
     $("btnPptExtra").addEventListener("click", function(){
@@ -1196,7 +1198,22 @@
     return { sold:sold, left:left, soldOut:soldOut, gap:gapDays, pct:pctSold, net:net, stock:stockAll };
   }
 
+  // Fills the projection inputs from the newest daily rows: cumulative sold, the DM-window
+  // average so far, and the 14 days before the DM as the pace to expect after it.
+  function autoProj(){
+    var pj = state.proj, s = typeof dailySeries === "function" ? dailySeries() : null;
+    $("pj-status").textContent = pj.auto ? (s ? "已依最新逐日資料帶入（至 " + s.last + "）" : "尚無逐日資料，使用預設值") : "手動設定中";
+    if (!pj.auto || !s) return;
+    pj.asOf = s.last; pj.sold = s.cum;
+    function avg(a, b){ var xs = s.days.filter(function(x){ return x.d >= a && x.d <= b; }); return xs.length ? xs.reduce(function(t, x){ return t + x.total; }, 0) / xs.length : null; }
+    var pre = avg(addDays(pj.dmStart, -14), addDays(pj.dmStart, -1));
+    if (pre != null){ pj.base = Math.round(pre); pj.post = Math.round(pre); }
+    if (s.last >= pj.dmStart){ var during = avg(pj.dmStart, s.last < pj.dmEnd ? s.last : pj.dmEnd); if (during != null) pj.dm = Math.round(during); }
+    ["sold","base","dm","post","asOf"].forEach(function(k){ $("pj-" + k).value = pj[k]; });
+  }
+
   function renderCompare(){
+    autoProj();
     var plans = ["13k", "16k"], lab = { "13k":"各 13,000", "16k":"各 16,000" };
     var ms = plans.map(function(p){ return model(state, state.sell, { plan:p }); });
     var bes = plans.map(function(p){ return breakEven(state, { plan:p }); });
