@@ -761,7 +761,7 @@
 
       <section class="card" id="fProductCard">
         <h2>商品與銷量估算</h2>
-        <p class="sub">附件三的七支商品已預填。取消勾選可暫時排除、✕ 可移除，也可新增商品。販售天數一律先以 60 天計，每店日均預設 0.3 個，請依實際檔期調整。</p>
+        <p class="sub">目前上架的四支商品已預填。松露雞白湯拉麵不在合約附件三，售價與上市日待確認，先不勾選，填入後再勾選計入。取消勾選可暫時排除、✕ 可移除，按「＋ 新增商品」加入下一支。販售天數一律先以 60 天計，每店日均預設 0.3 個，請依實際檔期調整。</p>
         <div class="card-body">
           <div class="table-wrap">
             <table aria-label="商品估算" class="product-table">
@@ -888,6 +888,7 @@
         <h2>解讀與待確認事項</h2>
         <div class="card-body">
           <ul class="notes" style="margin:0;padding-left:18px">
+            <li><b>實際上架商品與附件三不一致。</b>附件三列的是起司泡菜雞肉粥、人蔘雞湯、松露菌菇雞粥等七支，實際上架的是韓式泡菜起司雞肉粥、人蔘糯米雞湯、菌菇雞湯粥與松露雞白湯拉麵。前三支看起來是改名，拉麵則不在附件三。附件二按「附件三商品」的總實銷金額計算，拉麵是否適用 0.5% 請與全家書面確認，或補一版附件三。</li>
             <li><b>附件二少了一期。</b>第 5-1 條寫「第一期至第四期款項」，附件二只列到第三期（結算至 116/06/30）。合作期間到 116/08/31，中間有兩個月沒有對應的計算與報表日。簽約方應補附件二第四期，否則這段的授權金沒有請款依據。</li>
             <li><b>實銷金額的定義。</b>合約寫「總實銷金額」，未說明是含稅標價還是未稅。以架上售價計與換算未稅，差 4.8%。請款前應與全家書面確認；收到報表後，直接把報表上的金額填入實際回報即可。</li>
             <li><b>「銷售級距貢獻金額」與 0.5% 不一致。</b>第 5-1 條提到依「銷售級距貢獻金額之計算方式」，但附件二是單一費率 0.5%，沒有級距表。若原本談的是階梯式費率，附件二應補上級距。</li>
@@ -1147,13 +1148,10 @@
   const $ = id => document.getElementById(id);
   const DEFAULT_DAYS = 60, DEFAULT_DAILY = 0.3;
   const SEED = [
-    { name:'松露菌菇雞粥',   cat:'粥品',   price:69,  launch:'2026-09-30' },
-    { name:'起司泡菜雞肉粥', cat:'粥品',   price:75,  launch:'2026-09-30' },
-    { name:'人蔘雞湯',       cat:'湯品',   price:79,  launch:'2026-09-30' },
-    { name:'韓式辣燉雞湯',   cat:'熱食麵', price:119, launch:'2026-09-30' },
-    { name:'白蘭地雞粥',     cat:'粥品',   price:79,  launch:'2026-11-01' },
-    { name:'白蘭地雞湯',     cat:'湯品',   price:79,  launch:'2026-11-01' },
-    { name:'白蘭地雞肉麵',   cat:'熱食麵', price:119, launch:'2026-11-01' },
+    { name:'韓式泡菜起司雞肉粥', cat:'粥品',   price:75, launch:'2026-09-30' },
+    { name:'人蔘糯米雞湯',       cat:'湯品',   price:79, launch:'2026-09-30' },
+    { name:'菌菇雞湯粥',         cat:'粥品',   price:69, launch:'2026-10-07' },
+    { name:'松露雞白湯拉麵',     cat:'熱食麵 · 售價與上市日待確認，填入後勾選', price:0, launch:'2026-10-07', on:false },
   ];
   const PERIODS = [
     { label:'第一期', start:'2026-09-30', end:'2026-12-31', report:'116/01/10', roc:'115/09/30–115/12/31', gap:false },
@@ -1165,14 +1163,20 @@
   const d = s => { const t = Date.parse(s + 'T00:00:00Z'); return isNaN(t) ? null : t; };
   const days = (a, b) => Math.max(0, Math.round((b - a)/DAY) + 1);
   let seq = 0;
-  const newProduct = p => ({ id:'p' + (++seq) + Date.now().toString(36), on:true, name:p.name, cat:p.cat || '', launch:p.launch, price:p.price, daily:p.daily == null ? DEFAULT_DAILY : p.daily, days:p.days == null ? DEFAULT_DAYS : p.days });
+  const newProduct = p => ({ id:'p' + (++seq) + Date.now().toString(36), on:p.on === undefined ? true : !!p.on, name:p.name, cat:p.cat || '', launch:p.launch, price:p.price, daily:p.daily == null ? DEFAULT_DAILY : p.daily, days:p.days == null ? DEFAULT_DAYS : p.days });
   const blankActual = () => ({ sales:'', units:'', paid:'', received:'' });
   const defaults = () => ({ mode:'bottom', directSales:60000000, stores:4770, rate:0.5, vat:5, wire:30, basis:'incl', countGap:true, products:SEED.map(newProduct), actuals:PERIODS.map(blankActual) });
-  const KEY = 'family-royalty-v3';
+  const KEY = 'family-royalty-v4', OLD_KEY = 'family-royalty-v3';
   let s = defaults();
+  const validState = v => v && typeof v === 'object' && Array.isArray(v.products) && Array.isArray(v.actuals) && v.actuals.length === PERIODS.length;
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (v && typeof v === 'object' && Array.isArray(v.products) && Array.isArray(v.actuals) && v.actuals.length === PERIODS.length) {
+    let v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!validState(v)) {
+      // first load after the product list changed: keep entered actuals, import log and settings, use the new product list
+      const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+      if (validState(old)) v = Object.assign({}, old, { products: s.products });
+    }
+    if (validState(v)) {
       s = Object.assign(defaults(), v);
       s.products = v.products.map(p => Object.assign(newProduct(p), { id: p.id || undefined })).map(p => { if (!p.id) p.id = 'p' + (++seq); return p; });
       s.actuals = v.actuals.map(a => Object.assign(blankActual(), a));
