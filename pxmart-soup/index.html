@@ -195,6 +195,8 @@
   .ai-item a, #fileList a{ color:var(--accent); }
   .actual-kpis{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
   @media (max-width:760px){ .actual-kpis{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+  #soldKpis{ grid-template-columns:repeat(4, minmax(0,1fr)); }
+  @media (max-width:900px){ #soldKpis{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
   td.src{ font-size:11.5px; color:var(--ink-faint); text-align:left; }
   .callout{ background:var(--surface-2); border-radius:12px; padding:12px 16px; font-size:13px; color:var(--ink-muted); }
   .callout b{ color:var(--ink); font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
@@ -210,6 +212,7 @@
       <h1>雞湯大叔　全聯常溫湯包　整體損益測算器</h1>
     </div>
     <nav class="tabs" aria-label="區塊">
+      <a href="#sold">實際已售</a>
       <a href="#compare">方案比較</a>
       <a href="#actual">實際結算</a>
       <a href="#daily">逐日銷售</a>
@@ -257,6 +260,19 @@
     <div class="kpi-grid" id="kpis"></div>
   </section>
 
+  <section class="card" id="sold">
+    <div class="card-head">
+      <div>
+        <h2 id="soldTitle">實際已售　已確認銷售金額</h2>
+        <p class="sub">依全聯每日銷量表，以每天的實際售價計算。全聯銷售額是消費者付的錢；廠商實收是全聯進價（售價 × 進價率）；扣通路費後是扣掉物流、前進倉、德明服務費，全聯會回款給我們的金額。回款約在銷售次月底。</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="actual-kpis" id="soldKpis"></div>
+      <div class="scrollwrap"><table id="tblSold"></table></div>
+    </div>
+  </section>
+
   <section class="card" id="compare">
     <div class="card-head">
       <div>
@@ -275,7 +291,7 @@
           <div class="field"><label for="pj-dmStart">DM 特價期間（$169）</label><input type="date" id="pj-dmStart"><input type="date" id="pj-dmEnd"></div>
           <div class="field"><label for="pj-dm">DM 期間日均</label><input type="number" id="pj-dm" step="10" min="0"></div>
           <div class="field"><label for="pj-post">DM 後日均</label><input type="number" id="pj-post" step="10" min="0"><span class="hint">自動帶入：同 DM 前水準（保守）</span></div>
-          <div class="field"><label for="pj-end">推估到</label><input type="date" id="pj-end"><span class="hint">火鍋季到 2 月底</span></div>
+          <div class="field"><label for="pj-end">推估到</label><input type="date" id="pj-end"><span class="hint">整案結算日 2027/3/15</span></div>
           <div class="field"><label for="pj-clear">剩貨處理</label><label style="display:flex;gap:6px;align-items:center;font-weight:600;color:var(--ink)"><input type="checkbox" id="pj-clear"> 由電商／團購以上方實收出清</label><span class="hint">不勾則剩貨全數認列損耗</span></div>
         </div>
       </div>
@@ -349,7 +365,7 @@
         <p class="sub">全聯每日銷量表上傳後自動更新。累計售罄率對照「到截止日前達到損益兩平」所需的進度線，看現在的速度夠不夠。</p>
       </div>
       <div class="field" style="min-width:180px">
-        <label for="in-endDate">結算截止日</label>
+        <label for="in-endDate">整案結算日</label>
         <input type="date" id="in-endDate">
       </div>
     </div>
@@ -632,8 +648,8 @@
     sell: 90,
     plan: "13k",
     b2: { add:3000, broken:100, ec:500, ecPrice:102.5, order:"2026-12-05", arrive:"2027-01-25", payDays:45 },
-    proj: { asOf:"2026-11-29", sold:6233, base:148, dmStart:"2026-11-20", dmEnd:"2026-12-17", dm:232, post:148, end:"2027-02-28", clear:true, auto:true },
-    endDate: "2027-01-31",
+    proj: { asOf:"2026-11-29", sold:6233, base:148, dmStart:"2026-11-20", dmEnd:"2026-12-17", dm:232, post:148, end:"2027-03-15", clear:true, auto:true },
+    endDate: "2027-03-15",
     showTax: false
   };
   var PPT_EXTRAS = [
@@ -656,6 +672,8 @@
     if (s.reverseShare == null) s.reverseShare = 0;
     ["b2","proj"].forEach(function(k){ var d = clone(DEFAULTS[k]); Object.keys(d).forEach(function(f){ if (s[k] && s[k][f] != null) d[f] = s[k][f]; }); s[k] = d; });
     if (s.plan !== "16k") s.plan = "13k";
+    if (s.endDate === "2027-01-31") s.endDate = DEFAULTS.endDate;
+    if (s.proj.end === "2027-02-28") s.proj.end = DEFAULTS.proj.end;
     if (s.proj.dmStart === "2026-11-27"){ s.proj.dmStart = DEFAULTS.proj.dmStart; s.proj.dmEnd = DEFAULTS.proj.dmEnd; s.proj.auto = true; }
     s.skus.forEach(function(k, i){
       if (k.aliases == null && DEFAULTS.skus[i] && DEFAULTS.skus[i].name === k.name) k.aliases = DEFAULTS.skus[i].aliases;
@@ -1212,7 +1230,45 @@
     ["sold","base","dm","post","asOf"].forEach(function(k){ $("pj-" + k).value = pj[k]; });
   }
 
+  // Confirmed sales so far: daily rows (qty × that day's price) when present, else monthly rows.
+  function renderSold(){
+    var daily = typeof docOf === "function" ? docOf("daily").rows : [], monthly = typeof docOf === "function" ? docOf("sales").rows : [];
+    var src = daily.length ? daily.map(function(r){ return { m:r.d.slice(0, 7), d:r.d, sku:r.sku, q:+r.qty || 0, p:r.price != null ? +r.price : avgPrice(state) }; })
+                           : monthly.map(function(r){ return { m:r.month, d:null, sku:r.sku, q:(+r.qty || 0) - (+r.ret || 0), p:r.price != null ? +r.price : avgPrice(state) }; });
+    if (!src.length){
+      $("soldTitle").textContent = "實際已售　已確認銷售金額";
+      $("soldKpis").innerHTML = "<div class='empty'>還沒有實際銷售資料。</div>"; $("tblSold").innerHTML = ""; return;
+    }
+    var inR = state.inRate / 100;
+    function net(p){ var pin = p * inR; return pin - (p * state.logi / 100 * TAX + pin * (state.wh + state.svc) / 100 * TAX); }
+    var months = {}, order = [], tot = { q:0, retail:0, pin:0, net:0 }, bySku = {}, last = null;
+    src.forEach(function(r){
+      if (!months[r.m]){ months[r.m] = { q:0, retail:0, pin:0, net:0 }; order.push(r.m); }
+      var x = months[r.m];
+      [x, tot].forEach(function(o){ o.q += r.q; o.retail += r.q * r.p; o.pin += r.q * r.p * inR; o.net += r.q * net(r.p); });
+      var k = skuLabel(skuKey(r.sku)); bySku[k] = (bySku[k] || 0) + r.q;
+      if (r.d && (!last || r.d > last)) last = r.d;
+    });
+    order.sort();
+    var delivered = model(state, 100, { plan:"13k" }).delivered;
+    $("soldTitle").textContent = "實際已售　已確認銷售金額" + (last ? "（至 " + last.slice(0, 4) + "/" + (+last.slice(5, 7)) + "/" + (+last.slice(8)) + "）" : "");
+    var tiles = [
+      { l:"已售包數", v:nf0.format(tot.q) + " 包", n:Object.keys(bySku).map(function(k){ return k + " " + nf0.format(bySku[k]); }).join("、") + "；占第一批交貨 " + pct(delivered ? tot.q / delivered : 0) },
+      { l:"全聯銷售額（" + taxLabel() + "）", v:money(tx(tot.retail)), n:"平均每包 $" + nf2.format(tot.q ? tot.retail / tot.q : 0) },
+      { l:"廠商實收・全聯進價（" + taxLabel() + "）", v:money(tx(tot.pin)), n:"售價 × " + state.inRate + "%" },
+      { l:"扣通路費後應收（" + taxLabel() + "）", v:money(tx(tot.net)), n:"未扣 DM 檔期費；全聯於次月底回款" }
+    ];
+    $("soldKpis").innerHTML = tiles.map(function(t){ return "<div class='kpi'><div class='label'>" + esc(t.l) + "</div><div class='value'>" + esc(t.v) + "</div><div class='note'>" + esc(t.n) + "</div></div>"; }).join("");
+    function due(m){ var y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1; if (mo > 12){ mo = 1; y++; } var d = new Date(Date.UTC(y, mo, 0)); return y + "/" + mo + "/" + d.getUTCDate(); }
+    var h = "<thead><tr><th>銷售月份</th><th class='num'>包數</th><th class='num'>全聯銷售額</th><th class='num'>廠商實收（進價）</th><th class='num'>扣通路費後應收</th><th class='num'>預計回款</th></tr></thead><tbody>";
+    order.forEach(function(m){ var x = months[m];
+      h += "<tr><td>" + m.replace("-", "/") + (last && last.slice(0, 7) === m ? "（至 " + (+last.slice(8)) + " 日）" : "") + "</td><td class='num'>" + nf0.format(x.q) + "</td><td class='num'>" + acct(tx(x.retail)) + "</td><td class='num'>" + acct(tx(x.pin)) + "</td><td class='num'>" + acct(tx(x.net)) + "</td><td class='num'>" + due(m) + "</td></tr>"; });
+    h += "<tr class='total'><td>合計</td><td class='num'>" + nf0.format(tot.q) + "</td><td class='num'>" + acct(tx(tot.retail)) + "</td><td class='num'>" + acct(tx(tot.pin)) + "</td><td class='num'>" + acct(tx(tot.net)) + "</td><td></td></tr>";
+    $("tblSold").innerHTML = h + "</tbody>";
+  }
+
   function renderCompare(){
+    renderSold();
     autoProj();
     var plans = ["13k", "16k"], lab = { "13k":"各 13,000", "16k":"各 16,000" };
     var ms = plans.map(function(p){ return model(state, state.sell, { plan:p }); });
@@ -2290,7 +2346,7 @@
     var actualPrice = pq ? pw / pq : null, P = actualPrice != null ? actualPrice : avgPrice(state);
     var popt = { price:P };
     var be = breakEven(state, popt), bePacks = be != null ? be / 100 * delivered : null;
-    var endDate = state.endDate || "2027-01-31";
+    var endDate = state.endDate || "2027-03-15";
     var daysLeft = Math.max(0, dayDiff(s.last, endDate));
     var last7 = s.days.slice(-7), avg7 = last7.reduce(function(a, x){ return a + x.total; }, 0) / Math.max(1, last7.length);
     function isWeekend(d){ var w = new Date(d + "T00:00:00Z").getUTCDay(); return w === 0 || w === 6; }
@@ -2420,6 +2476,7 @@
     renderActualResult();
     renderFiles();
     renderDaily();
+    if (typeof renderSold === "function") renderSold();
   }
 
   function touch(t){

@@ -11,8 +11,8 @@ COSTS = {"花膠": 73.5, "干貝": 68.25}
 PRODUCED = {"花膠": 13200, "干貝": 13200}
 FIXED = 50000 + 37800 + 107520 + (14250 + 40000) * TAX
 DM_START, DM_END, DM_PRICE = "2026-11-20", "2026-12-17", 169
-CLOSE = "2027-01-31"           # 損益兩平目標日
-SEASON_END = "2027-02-28"      # 火鍋季結束
+CLOSE = "2027-03-15"           # 整案結算日（損益兩平目標日）
+SEASON_END = "2027-03-15"      # 推估到結算日
 GOLD, INK, GREY, LIGHT, MUTED = "#C9A227", "#111111", "#9A9A9A", "#E4E4E4", "#5A5A5A"
 FF = "'IBM Plex Sans','Noto Sans CJK TC',sans-serif"
 
@@ -129,7 +129,7 @@ def main(src, out, delivered=26000):
              f'<text x="{L + pw_ + 6}" y="{Y(delivered) + 4:.1f}" font-size="11" fill="{INK}">交貨 {delivered:,}</text>')
     s.append(f'<line x1="{X(D(launch)):.1f}" y1="{Y(0):.1f}" x2="{X(D(CLOSE)):.1f}" y2="{Y(be):.1f}" stroke="{INK}" stroke-width="1" stroke-dasharray="5 4"/>'
              f'<circle cx="{X(D(CLOSE)):.1f}" cy="{Y(be):.1f}" r="3" fill="{INK}"/>'
-             f'<text x="{X(D(CLOSE)) + 6:.1f}" y="{Y(be) + 14:.1f}" font-size="11" fill="{INK}">1/31 損益兩平 {fmt(be)}</text>')
+             f'<text x="{X(D(CLOSE)) + 6:.1f}" y="{Y(be) + 14:.1f}" font-size="11" fill="{INK}">{D(CLOSE).month}/{D(CLOSE).day} 損益兩平 {fmt(be)}</text>')
     cpts = [(X(D(x["d"])), Y(x["cum"])) for x in days if x["d"] >= (x0.isoformat())]
     s.append('<path d="' + " ".join(("M" if j == 0 else "L") + f"{px:.1f},{py:.1f}" for j, (px, py) in enumerate(cpts)) + f'" fill="none" stroke="{GOLD}" stroke-width="2.8"/>')
     s.append(f'<line x1="{cpts[-1][0]:.1f}" y1="{cpts[-1][1]:.1f}" x2="{X(D(SEASON_END)):.1f}" y2="{Y(min(p_end, delivered)):.1f}" stroke="{GOLD}" stroke-width="1.6" stroke-dasharray="2 4"/>')
@@ -137,8 +137,8 @@ def main(src, out, delivered=26000):
              f'<text x="{cpts[-1][0] - 8:.1f}" y="{cpts[-1][1] - 9:.1f}" text-anchor="end" font-size="12" font-weight="700" fill="{INK}">{D(last).month}/{D(last).day} 累計 {total:,}（{total / delivered * 100:.1f}%）</text>')
     py_end = Y(min(p_end, delivered)) + 4
     if abs(py_end - Y(delivered)) < 16: py_end = Y(delivered) + 20
-    s.append(f'<text x="{X(D(SEASON_END)) + 6:.1f}" y="{py_end:.1f}" font-size="11" fill="{MUTED}">2/28 推估 {fmt(min(p_end, delivered))}</text>')
-    for m in ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", SEASON_END]:
+    s.append(f'<text x="{X(D(SEASON_END)) + 6:.1f}" y="{py_end:.1f}" font-size="11" fill="{MUTED}">{D(SEASON_END).month}/{D(SEASON_END).day} 推估 {fmt(min(p_end, delivered))}</text>')
+    for m in ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", SEASON_END]:
         dd = D(m)
         s.append(f'<line x1="{X(dd):.1f}" x2="{X(dd):.1f}" y1="{base}" y2="{base + 5}" stroke="{INK}"/><text x="{X(dd):.1f}" y="{base + 18}" text-anchor="middle" font-size="10.5" fill="{INK}">{dd.month}/{dd.day}</text>')
     s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{base}" y2="{base}" stroke="{INK}" stroke-width="0.8"/></svg>')
@@ -155,9 +155,9 @@ def main(src, out, delivered=26000):
         prev = avg
 
     status = "持平於" if round(avg7) == round(need_be) else ("高於" if on_track else "低於")
-    verdict = (f"最近 7 天日均 {round(avg7)} 包，{status} 1 月底損益兩平所需的 {round(need_be)} 包／日"
-               f"；照平日 {round(wd_avg)}、週末 {round(we_avg)} 的速度，1/31 可到 {fmt(min(p_close, delivered))} 包（{min(p_close, delivered) / delivered * 100:.0f}%），"
-               f"2/28 可到 {fmt(min(p_end, delivered))} 包（{min(p_end, delivered) / delivered * 100:.0f}%）。")
+    cl = f"{D(CLOSE).month}/{D(CLOSE).day}"
+    verdict = (f"最近 7 天日均 {round(avg7)} 包，{status}在 {cl} 結算前達到損益兩平所需的 {round(need_be)} 包／日"
+               f"；照平日 {round(wd_avg)}、週末 {round(we_avg)} 的速度，{cl} 可到 {fmt(min(p_close, delivered))} 包（{min(p_close, delivered) / delivered * 100:.0f}%）。")
     page = f"""<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><link rel="stylesheet" href="report.css">
 <title>全聯銷售追蹤 至 {last}</title></head><body>
@@ -168,15 +168,15 @@ def main(src, out, delivered=26000):
 <div class="verify">
   <div class="v"><div class="lab">累計售出</div><div class="num">{total:,} 包</div><div class="sub">交貨 {delivered:,} 包的 {total / delivered * 100:.1f}%</div><div class="ok">花膠 {ta:,}、干貝 {tb:,}</div></div>
   <div class="v"><div class="lab">最近 7 天日均</div><div class="num">{round(avg7)} 包</div><div class="sub">平日 {round(wd_avg)}、週末 {round(we_avg)}</div><div class="ok">{last7[0]["d"][5:].replace("-", "/")}–{last[5:].replace("-", "/")}</div></div>
-  <div class="v"><div class="lab">1/31 損益兩平所需</div><div class="num">{round(need_be)} 包／日</div><div class="sub">兩平 {fmt(be)} 包（{be / delivered * 100:.1f}%）</div><div class="ok">實際均價 ${P:.1f}，剩 {left_close} 天</div></div>
-  <div class="v"><div class="lab">1/31 全數賣完所需</div><div class="num">{round(need_all)} 包／日</div><div class="sub">還剩 {delivered - total:,} 包</div><div class="ok">火鍋季到 2/28</div></div>
+  <div class="v"><div class="lab">{cl} 結算前損益兩平所需</div><div class="num">{round(need_be)} 包／日</div><div class="sub">兩平 {fmt(be)} 包（{be / delivered * 100:.1f}%）</div><div class="ok">實際均價 ${P:.1f}，剩 {left_close} 天</div></div>
+  <div class="v"><div class="lab">{cl} 結算前全數賣完所需</div><div class="num">{round(need_all)} 包／日</div><div class="sub">還剩 {delivered - total:,} 包</div><div class="ok">整案結算日 {D(CLOSE).year}/{cl}</div></div>
 </div>
 <h2 class="sec">每日銷量與 7 日移動平均</h2>
 <div class="chartbox">{chart1}</div>
-<div class="cap">包／日；虛線是到 1/31 達損益兩平所需的日均，金線在虛線之上代表進度跟得上。</div>
+<div class="cap">包／日；虛線是在 {cl} 結算前達損益兩平所需的日均，金線在虛線之上代表進度跟得上。</div>
 <h2 class="sec">累計銷量對照目標</h2>
 <div class="chartbox">{chart2}</div>
-<div class="cap">包；黑虛線是從開賣到 1/31 達損益兩平的進度線，金點線是照最近 7 天平日／週末速度推到 2/28。</div>
+<div class="cap">包；黑虛線是從開賣到 {cl} 結算日達損益兩平的進度線，金點線是照最近 7 天平日／週末速度推到 {cl}。</div>
 <h2 class="sec">每週銷量</h2>
 <div class="tcap">包；較前週以日均比較，下降以括號表示</div>
 <table class="fin"><thead><tr><th>週次</th><th>日期</th><th class="num">花膠</th><th class="num">干貝</th><th class="num">合計</th><th class="num">日均</th><th class="num">較前週</th><th class="num">累計</th><th class="num">售罄率</th></tr></thead>
