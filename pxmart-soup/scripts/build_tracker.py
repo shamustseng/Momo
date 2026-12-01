@@ -190,6 +190,63 @@ def main(src, out, delivered=26000):
     s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{base}" y2="{base}" stroke="{INK}" stroke-width="0.8"/></svg>')
     chart3 = "".join(s)
 
+    # ---------- per SKU: pace, sell-out date, gap at close ----------
+    per_stock = delivered / 2
+    sku_info = []
+    for k, nm in (("a", "花膠（御膳花膠金湯燉雞）"), ("b", "雞白湯（雞白湯鍋底）")):
+        cum_k = sum(x[k] for x in days)
+        ga = []
+        for g in range(3):
+            xs = [x[k] for x in last7 if G(D(x["d"])) == g]
+            ga.append(sum(xs) / len(xs) if xs else 0)
+        n_, d_ = cum_k, D(last); sold_out = None; path = [(D(last), cum_k)]
+        while d_ < D(CLOSE) or (sold_out is None and d_ < D(CLOSE) + dt.timedelta(days=200)):
+            d_ += dt.timedelta(days=1); n_ += ga[G(d_)]
+            if d_ <= D(CLOSE): path.append((d_, min(n_, per_stock)))
+            if sold_out is None and n_ >= per_stock: sold_out = d_
+        at_close = cum_k + sum(ga[G(D(last) + dt.timedelta(days=i))] for i in range(1, (D(CLOSE) - D(last)).days + 1))
+        sku_info.append({"k": k, "name": nm, "cum": cum_k, "g": ga, "avg": sum(x[k] for x in last7) / 7, "out": sold_out,
+                         "at_close": at_close, "path": path, "series": [(D(x["d"]), 0) for x in days]})
+        c = 0
+        sku_info[-1]["series"] = []
+        for x in days:
+            c += x[k]; sku_info[-1]["series"].append((D(x["d"]), c))
+    W, H, L, R, T, B = 920, 260, 56, 170, 20, 40
+    pw_, ph = W - L - R, H - T - B; base = T + ph
+    x0 = D(launch) - dt.timedelta(days=2); span = (D(CLOSE) - x0).days
+    X = lambda d: L + (d - x0).days / span * pw_
+    ymax = (int(per_stock) // 5000 + 1) * 5000
+    Y = lambda v: base - v / ymax * ph
+    col = {"a": "#8C8C8C", "b": GOLD}
+    s = [f'<svg viewBox="0 0 {W} {H}" font-family="{FF}">']
+    for v in range(5000, ymax + 1, 5000):
+        s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{LIGHT}" stroke-width="0.6"/><text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" font-size="10.5" fill="{MUTED}">{v:,}</text>')
+    s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{Y(per_stock):.1f}" y2="{Y(per_stock):.1f}" stroke="{INK}" stroke-width="0.8"/><text x="{L + 4}" y="{Y(per_stock) - 5:.1f}" font-size="11" fill="{INK}">每支交貨 {int(per_stock):,}</text>')
+    for si in sku_info:
+        pts = [(X(d), Y(v)) for d, v in si["series"] if d >= x0]
+        s.append('<path d="' + " ".join(("M" if j == 0 else "L") + f"{px:.1f},{py:.1f}" for j, (px, py) in enumerate(pts)) + f'" fill="none" stroke="{col[si["k"]]}" stroke-width="2.6"/>')
+        pp = [(X(d), Y(v)) for d, v in si["path"]]
+        s.append('<path d="' + " ".join(("M" if j == 0 else "L") + f"{px:.1f},{py:.1f}" for j, (px, py) in enumerate(pp)) + f'" fill="none" stroke="{col[si["k"]]}" stroke-width="1.6" stroke-dasharray="2 4"/>')
+        if si["out"] and si["out"] <= D(CLOSE):
+            s.append(f'<circle cx="{X(si["out"]):.1f}" cy="{Y(per_stock):.1f}" r="4.5" fill="{col[si["k"]]}"/><text x="{X(si["out"]):.1f}" y="{Y(per_stock) + 18:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="{INK}">{si["out"].month}/{si["out"].day} 斷貨</text>')
+        end_v = min(si["at_close"], per_stock)
+        lab = f'{si["name"].split("（")[0]} {D(CLOSE).month}/{D(CLOSE).day} ' + (f'缺 {round(si["at_close"] - per_stock):,}' if si["at_close"] > per_stock else f'剩 {round(per_stock - si["at_close"]):,}')
+        s.append(f'<text x="{L + pw_ + 6}" y="{Y(end_v) + (14 if si["k"] == "a" else -4):.1f}" font-size="11" font-weight="700" fill="{INK}">{lab}</text>')
+    for m in ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", CLOSE]:
+        dd = D(m)
+        s.append(f'<line x1="{X(dd):.1f}" x2="{X(dd):.1f}" y1="{base}" y2="{base + 5}" stroke="{INK}"/><text x="{X(dd):.1f}" y="{base + 18}" text-anchor="middle" font-size="10.5" fill="{INK}">{dd.month}/{dd.day}</text>')
+    s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{base}" y2="{base}" stroke="{INK}" stroke-width="0.8"/>')
+    lg = L + 4; lt = Y(per_stock) + 40
+    s.append(f'<line x1="{lg}" x2="{lg + 22}" y1="{lt}" y2="{lt}" stroke="{GOLD}" stroke-width="2.6"/><text x="{lg + 26}" y="{lt + 4}" font-size="11" fill="{INK}">雞白湯</text>'
+             f'<line x1="{lg + 80}" x2="{lg + 102}" y1="{lt}" y2="{lt}" stroke="#8C8C8C" stroke-width="2.6"/><text x="{lg + 106}" y="{lt + 4}" font-size="11" fill="{INK}">花膠</text></svg>')
+    chart4 = "".join(s)
+    sku_rows = "".join(
+        f'<tr><td>{si["name"]}</td><td class="num">{si["cum"]:,}</td><td class="num">{si["cum"] / per_stock * 100:.1f}%</td>'
+        f'<td class="num">{round(si["g"][0])}</td><td class="num">{round(si["g"][1])}</td><td class="num">{round(si["g"][2])}</td><td class="num">{round(si["avg"])}</td>'
+        f'<td class="num">{si["out"].month}/{si["out"].day}</td>'
+        f'<td class="num">{("缺 " + format(round(si["at_close"] - per_stock), ",")) if si["at_close"] > per_stock else ("剩 " + format(round(per_stock - si["at_close"]), ","))}</td></tr>'
+        for si in sku_info)
+
     rows = []
     prev = None
     for i, w in enumerate(weeks, 1):
@@ -227,6 +284,12 @@ def main(src, out, delivered=26000):
 <h2 class="sec">累計銷量對照目標</h2>
 <div class="chartbox">{chart2}</div>
 <div class="cap">包；黑虛線是從開賣到 {cl} 結算日達損益兩平的進度線，金點線是照最近 7 天三個時段的日均推到 {cl}。</div>
+<h2 class="sec">兩支分開看：誰先斷貨</h2>
+<div class="tcap">包；每支交貨 {int(per_stock):,}；售完日與 {cl} 剩貨／缺口照最近 7 天三個時段的日均推估</div>
+<table class="fin"><thead><tr><th>品項</th><th class="num">累計</th><th class="num">售罄率</th><th class="num">一二日均</th><th class="num">三至五日均</th><th class="num">六日日均</th><th class="num">週日均</th><th class="num">照目前速度售完</th><th class="num">{cl} 剩貨／缺口</th></tr></thead>
+<tbody>{sku_rows}</tbody></table>
+<div class="chartbox" style="margin-top:10px">{chart4}</div>
+<div class="cap">包；實線為實際累計，點線為照目前速度推到 {cl}，到頂即斷貨。</div>
 <h2 class="sec">每週銷量</h2>
 <div class="tcap">包；週一起算；較前週以週日均比較，下降以括號表示</div>
 <table class="fin"><thead><tr><th>週次</th><th>日期</th><th class="num">花膠</th><th class="num">干貝</th><th class="num">合計</th><th class="num">一二日均</th><th class="num">三至五日均</th><th class="num">六日日均</th><th class="num">週日均</th><th class="num">較前週</th><th class="num">累計</th><th class="num">售罄率</th></tr></thead>
