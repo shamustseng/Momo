@@ -25,11 +25,13 @@ def fmt(n): return f"{round(n):,}"
 
 def main(src, out, delivered=26000, ch_path=None):
     doc = json.load(open(src, encoding="utf-8"))
-    ch = {"花膠": 0, "干貝": 0}
+    ch = {"花膠": 0, "干貝": 0}; ch_rev = 0.0
     if ch_path:
         for r in json.load(open(ch_path, encoding="utf-8")).get("rows", []):
-            if r.get("qty"): ch[key(r.get("sku", ""))] += int(r["qty"])
+            if r.get("qty"):
+                ch[key(r.get("sku", ""))] += int(r["qty"]); ch_rev += int(r["qty"]) * float(r.get("net") or 0)
     ch_total = ch["花膠"] + ch["干貝"]
+    stock_px = delivered - ch_total          # 全聯可賣（扣掉團購等已出貨）
     by = {}
     pw = pq = 0
     for r in doc["rows"]:
@@ -56,7 +58,8 @@ def main(src, out, delivered=26000, ch_path=None):
     P = pw / pq if pq else 175
     pin = P * 0.7682; fee = P * 0.045 * TAX + pin * 0.10 * TAX
     prod_cost = sum(PRODUCED[k] * COSTS[k] for k in COSTS)
-    be = (prod_cost + delivered * 3.15 + FIXED) / (pin - fee)
+    # 全聯 packs still needed to break even once the group-buy receipts are counted
+    be = (prod_cost + delivered * 3.15 + FIXED - ch_rev) / (pin - fee)
     last7 = days[-7:]
     # three day groups: 0 = 週一二, 1 = 週三至五, 2 = 週六日
     G = lambda d: 0 if d.weekday() <= 1 else (1 if d.weekday() <= 4 else 2)
@@ -67,7 +70,7 @@ def main(src, out, delivered=26000, ch_path=None):
     avg7 = sum(x["t"] for x in last7) / 7
     left_close = (D(CLOSE) - D(last)).days
     need_be = max(0, (be - total) / left_close) if left_close > 0 else 0
-    need_all = max(0, (delivered - total) / left_close) if left_close > 0 else 0
+    need_all = max(0, (stock_px - total) / left_close) if left_close > 0 else 0
     def project(to):
         n = total; d = D(last) + dt.timedelta(days=1)
         while d <= D(to):
@@ -75,6 +78,42 @@ def main(src, out, delivered=26000, ch_path=None):
             d += dt.timedelta(days=1)
         return n
     p_close, p_end = project(CLOSE), project(SEASON_END)
+    n_, d_ = total, D(last); sold_out_all = None
+    while sold_out_all is None and d_ < D(CLOSE) + dt.timedelta(days=365):
+        d_ += dt.timedelta(days=1); n_ += g_avg[G(d_)]
+        if n_ >= stock_px: sold_out_all = d_
+    all_sold = total + ch_total
+    # ---------- per SKU: pace, sell-out date, gap at close ----------
+    per_stock = delivered / 2
+    sku_info = []
+    for k, nm in (("a", "花膠（御膳花膠金湯燉雞）"), ("b", "雞白湯（雞白湯鍋底）")):
+        stock_k = per_stock - ch["花膠" if k == "a" else "干貝"]
+        cum_k = sum(x[k] for x in days)
+        ga = []
+        for g in range(3):
+            xs = [x[k] for x in last7 if G(D(x["d"])) == g]
+            ga.append(sum(xs) / len(xs) if xs else 0)
+        n_, d_ = cum_k, D(last); sold_out = None; path = [(D(last), cum_k)]
+        while d_ < D(CLOSE) or (sold_out is None and d_ < D(CLOSE) + dt.timedelta(days=200)):
+            d_ += dt.timedelta(days=1); n_ += ga[G(d_)]
+            if d_ <= D(CLOSE): path.append((d_, min(n_, stock_k)))
+            if sold_out is None and n_ >= stock_k: sold_out = d_
+        at_close = cum_k + sum(ga[G(D(last) + dt.timedelta(days=i))] for i in range(1, (D(CLOSE) - D(last)).days + 1))
+        sku_info.append({"k": k, "name": nm, "cum": cum_k, "stock": stock_k, "ch": per_stock - stock_k, "g": ga, "avg": sum(x[k] for x in last7) / 7, "out": sold_out,
+                         "at_close": at_close, "path": path, "series": [(D(x["d"]), 0) for x in days]})
+        c = 0
+        sku_info[-1]["series"] = []
+        for x in days:
+            c += x[k]; sku_info[-1]["series"].append((D(x["d"]), c))
+    # overall = sum of each product's own projection, each capped at its own stock
+    p_close = sum(min(si["at_close"], si["stock"]) for si in sku_info)
+    outs = [si["out"] for si in sku_info]
+    sold_out_all = max(outs) if all(outs) else None
+    proj_total = {}
+    for si in sku_info:
+        for d, v in si["path"]:
+            proj_total[d] = proj_total.get(d, 0) + v
+    p_end = proj_total.get(D(SEASON_END), p_close)
     on_track = avg7 >= need_be
 
     # weekly table from launch
@@ -153,19 +192,23 @@ def main(src, out, delivered=26000, ch_path=None):
     for v in range(5000, ymax + 1, 5000):
         s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{Y(v):.1f}" y2="{Y(v):.1f}" stroke="{LIGHT}" stroke-width="0.6"/>'
                  f'<text x="{L - 6}" y="{Y(v) + 4:.1f}" text-anchor="end" font-size="10.5" fill="{MUTED}">{v:,}</text>')
-    s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{Y(delivered):.1f}" y2="{Y(delivered):.1f}" stroke="{INK}" stroke-width="0.8"/>'
-             f'<text x="{L + pw_ + 6}" y="{Y(delivered) + 4:.1f}" font-size="11" fill="{INK}">交貨 {delivered:,}</text>')
+    s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{Y(stock_px):.1f}" y2="{Y(stock_px):.1f}" stroke="{INK}" stroke-width="0.8"/>'
+             f'<text x="{L + pw_ + 6}" y="{Y(stock_px) - 4:.1f}" font-size="11" fill="{INK}">全聯可賣 {stock_px:,}</text>'
+             + (f'<text x="{L + pw_ + 6}" y="{Y(stock_px) + 10:.1f}" font-size="10" fill="{MUTED}">交貨 {delivered:,}－團購 {ch_total:,}</text>' if ch_total else ""))
+    if sold_out_all and sold_out_all <= D(SEASON_END):
+        s.append(f'<circle cx="{X(sold_out_all):.1f}" cy="{Y(stock_px):.1f}" r="4.5" fill="{GOLD}"/><text x="{X(sold_out_all):.1f}" y="{Y(stock_px) + 18:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="{INK}">{sold_out_all.month}/{sold_out_all.day} 全部賣完</text>')
     s.append(f'<line x1="{X(D(launch)):.1f}" y1="{Y(0):.1f}" x2="{X(D(CLOSE)):.1f}" y2="{Y(be):.1f}" stroke="{INK}" stroke-width="1" stroke-dasharray="5 4"/>'
              f'<circle cx="{X(D(CLOSE)):.1f}" cy="{Y(be):.1f}" r="3" fill="{INK}"/>'
              f'<text x="{X(D(CLOSE)) + 6:.1f}" y="{Y(be) + 14:.1f}" font-size="11" fill="{INK}">{D(CLOSE).month}/{D(CLOSE).day} 損益兩平 {fmt(be)}</text>')
     cpts = [(X(D(x["d"])), Y(x["cum"])) for x in days if x["d"] >= (x0.isoformat())]
     s.append('<path d="' + " ".join(("M" if j == 0 else "L") + f"{px:.1f},{py:.1f}" for j, (px, py) in enumerate(cpts)) + f'" fill="none" stroke="{GOLD}" stroke-width="2.8"/>')
-    s.append(f'<line x1="{cpts[-1][0]:.1f}" y1="{cpts[-1][1]:.1f}" x2="{X(D(SEASON_END)):.1f}" y2="{Y(min(p_end, delivered)):.1f}" stroke="{GOLD}" stroke-width="1.6" stroke-dasharray="2 4"/>')
+    pp = [(X(d), Y(v)) for d, v in sorted(proj_total.items())]
+    s.append('<path d="' + " ".join(("M" if j == 0 else "L") + f"{px:.1f},{py:.1f}" for j, (px, py) in enumerate(pp)) + f'" fill="none" stroke="{GOLD}" stroke-width="1.6" stroke-dasharray="2 4"/>')
     s.append(f'<circle cx="{cpts[-1][0]:.1f}" cy="{cpts[-1][1]:.1f}" r="4" fill="{GOLD}"/>'
              f'<text x="{cpts[-1][0] - 8:.1f}" y="{cpts[-1][1] - 9:.1f}" text-anchor="end" font-size="12" font-weight="700" fill="{INK}">{D(last).month}/{D(last).day} 累計 {total:,}（{total / delivered * 100:.1f}%）</text>')
-    py_end = Y(min(p_end, delivered)) + 4
-    if abs(py_end - Y(delivered)) < 16: py_end = Y(delivered) + 20
-    s.append(f'<text x="{X(D(SEASON_END)) + 6:.1f}" y="{py_end:.1f}" font-size="11" fill="{MUTED}">{D(SEASON_END).month}/{D(SEASON_END).day} 推估 {fmt(min(p_end, delivered))}</text>')
+    py_end = Y(min(p_end, stock_px)) + 4
+    if abs(py_end - Y(stock_px)) < 16: py_end = Y(stock_px) + 28
+    s.append(f'<text x="{X(D(SEASON_END)) + 6:.1f}" y="{py_end:.1f}" font-size="11" fill="{MUTED}">{D(SEASON_END).month}/{D(SEASON_END).day} 推估 {fmt(min(p_end, stock_px))}</text>')
     for m in ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", SEASON_END]:
         dd = D(m)
         s.append(f'<line x1="{X(dd):.1f}" x2="{X(dd):.1f}" y1="{base}" y2="{base + 5}" stroke="{INK}"/><text x="{X(dd):.1f}" y="{base + 18}" text-anchor="middle" font-size="10.5" fill="{INK}">{dd.month}/{dd.day}</text>')
@@ -196,28 +239,6 @@ def main(src, out, delivered=26000, ch_path=None):
     s.append(f'<line x1="{L}" x2="{L + pw_}" y1="{base}" y2="{base}" stroke="{INK}" stroke-width="0.8"/></svg>')
     chart3 = "".join(s)
 
-    # ---------- per SKU: pace, sell-out date, gap at close ----------
-    per_stock = delivered / 2
-    sku_info = []
-    for k, nm in (("a", "花膠（御膳花膠金湯燉雞）"), ("b", "雞白湯（雞白湯鍋底）")):
-        stock_k = per_stock - ch["花膠" if k == "a" else "干貝"]
-        cum_k = sum(x[k] for x in days)
-        ga = []
-        for g in range(3):
-            xs = [x[k] for x in last7 if G(D(x["d"])) == g]
-            ga.append(sum(xs) / len(xs) if xs else 0)
-        n_, d_ = cum_k, D(last); sold_out = None; path = [(D(last), cum_k)]
-        while d_ < D(CLOSE) or (sold_out is None and d_ < D(CLOSE) + dt.timedelta(days=200)):
-            d_ += dt.timedelta(days=1); n_ += ga[G(d_)]
-            if d_ <= D(CLOSE): path.append((d_, min(n_, stock_k)))
-            if sold_out is None and n_ >= stock_k: sold_out = d_
-        at_close = cum_k + sum(ga[G(D(last) + dt.timedelta(days=i))] for i in range(1, (D(CLOSE) - D(last)).days + 1))
-        sku_info.append({"k": k, "name": nm, "cum": cum_k, "stock": stock_k, "ch": per_stock - stock_k, "g": ga, "avg": sum(x[k] for x in last7) / 7, "out": sold_out,
-                         "at_close": at_close, "path": path, "series": [(D(x["d"]), 0) for x in days]})
-        c = 0
-        sku_info[-1]["series"] = []
-        for x in days:
-            c += x[k]; sku_info[-1]["series"].append((D(x["d"]), c))
     W, H, L, R, T, B = 920, 260, 56, 170, 20, 40
     pw_, ph = W - L - R, H - T - B; base = T + ph
     x0 = D(launch) - dt.timedelta(days=2); span = (D(CLOSE) - x0).days
@@ -267,20 +288,22 @@ def main(src, out, delivered=26000, ch_path=None):
 
     status = "持平於" if round(avg7) == round(need_be) else ("高於" if on_track else "低於")
     cl = f"{D(CLOSE).month}/{D(CLOSE).day}"
-    verdict = (f"最近 7 天日均 {round(avg7)} 包，{status}在 {cl} 結算前達到損益兩平所需的 {round(need_be)} 包／日"
-               f"；照週一二 {round(g_avg[0])}、週三至五 {round(g_avg[1])}、週六日 {round(g_avg[2])} 的速度，{cl} 可到 {fmt(min(p_close, delivered))} 包（{min(p_close, delivered) / delivered * 100:.0f}%）。")
+    so_txt = (f"第一批（含團購）在 {sold_out_all.month}/{sold_out_all.day} 全部賣完" if sold_out_all and sold_out_all <= D(CLOSE)
+              else f"{cl} 時含團購累計 {fmt(min(p_close, stock_px) + ch_total)} 包（{(min(p_close, stock_px) + ch_total) / delivered * 100:.0f}%）")
+    verdict = (f"全聯最近 7 天日均 {round(avg7)} 包，{status}在 {cl} 結算前達到損益兩平所需的 {round(need_be)} 包／日"
+               f"；照週一二 {round(g_avg[0])}、週三至五 {round(g_avg[1])}、週六日 {round(g_avg[2])} 的速度，{so_txt}。")
     page = f"""<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><link rel="stylesheet" href="report.css">
-<title>全聯銷售追蹤 至 {last}</title></head><body>
+<title>銷售追蹤 至 {last}</title></head><body>
 <div class="doc-head">
-  <div class="doc-title">全聯銷售追蹤：{D(last).month}/{D(last).day} 止累計 {total:,} 包，{total / delivered * 100:.1f}%</div>
+  <div class="doc-title">銷售追蹤：{D(last).month}/{D(last).day} 止累計 {all_sold:,} 包，{all_sold / delivered * 100:.1f}%</div>
   <div class="doc-sub">{html.escape(verdict)}</div>
 </div>
 <div class="verify">
-  <div class="v"><div class="lab">累計售出</div><div class="num">{total:,} 包</div><div class="sub">交貨 {delivered:,} 包的 {total / delivered * 100:.1f}%</div><div class="ok">花膠 {ta:,}、干貝 {tb:,}{f"；另團購等 {ch_total:,} 包" if ch_total else ""}</div></div>
+  <div class="v"><div class="lab">累計售出（含團購）</div><div class="num">{all_sold:,} 包</div><div class="sub">交貨 {delivered:,} 包的 {all_sold / delivered * 100:.1f}%</div><div class="ok">全聯 {total:,}（花膠 {ta:,}、干貝 {tb:,}）{f"＋團購 {ch_total:,}" if ch_total else ""}</div></div>
   <div class="v"><div class="lab">最近 7 天：一二／三至五／六日</div><div class="num">{round(g_avg[0])}／{round(g_avg[1])}／{round(g_avg[2])}</div><div class="sub">包／日；整週日均 {round(avg7)}</div><div class="ok">{last7[0]["d"][5:].replace("-", "/")}–{last[5:].replace("-", "/")}</div></div>
-  <div class="v"><div class="lab">{cl} 結算前損益兩平所需</div><div class="num">{round(need_be)} 包／日</div><div class="sub">兩平 {fmt(be)} 包（{be / delivered * 100:.1f}%）</div><div class="ok">實際均價 ${P:.1f}，剩 {left_close} 天</div></div>
-  <div class="v"><div class="lab">{cl} 結算前全數賣完所需</div><div class="num">{round(need_all)} 包／日</div><div class="sub">還剩 {delivered - total:,} 包</div><div class="ok">整案結算日 {D(CLOSE).year}/{cl}</div></div>
+  <div class="v"><div class="lab">{cl} 結算前損益兩平所需</div><div class="num">{round(need_be)} 包／日</div><div class="sub">全聯需賣到 {fmt(be)} 包{f"（已計團購實收 {fmt(ch_rev)}）" if ch_total else ""}</div><div class="ok">實際均價 ${P:.1f}，剩 {left_close} 天</div></div>
+  <div class="v"><div class="lab">照目前速度全部賣完</div><div class="num">{(str(sold_out_all.month) + "/" + str(sold_out_all.day)) if sold_out_all else "—"}</div><div class="sub">兩支都賣完的日期；{"、".join(si["name"].split("（")[0] + " " + str(si["out"].month) + "/" + str(si["out"].day) for si in sorted(sku_info, key=lambda x: x["out"]))}</div><div class="ok">全聯還剩 {stock_px - total:,} 包；結算日 {D(CLOSE).year}/{cl}</div></div>
 </div>
 <h2 class="sec">每日銷量與分時段平均</h2>
 <div class="chartbox">{chart1}</div>
@@ -290,7 +313,7 @@ def main(src, out, delivered=26000, ch_path=None):
 <div class="cap">包／日；週一起算，開賣週從 {D(launch).month}/{D(launch).day} 算起，最後一週只計已有資料的天數。</div>
 <h2 class="sec">累計銷量對照目標</h2>
 <div class="chartbox">{chart2}</div>
-<div class="cap">包；黑虛線是從開賣到 {cl} 結算日達損益兩平的進度線，金點線是照最近 7 天三個時段的日均推到 {cl}。</div>
+<div class="cap">包；金線是全聯累計，上方黑線是全聯可賣量（交貨扣掉團購已出貨）；黑虛線是從開賣到 {cl} 達損益兩平的進度線（已計團購實收），金點線是兩支各自照最近 7 天三個時段的日均推估後相加，某一支賣完後只剩另一支在賣。</div>
 <h2 class="sec">兩支分開看：誰先斷貨</h2>
 <div class="tcap">包；每支交貨 {int(per_stock):,}，扣掉團購等其他渠道已出貨後為全聯可賣量；售完日與 {cl} 剩貨／缺口照最近 7 天三個時段的日均推估</div>
 <table class="fin"><thead><tr><th>品項</th><th class="num">其他渠道已出</th><th class="num">全聯可賣</th><th class="num">全聯累計</th><th class="num">售罄率</th><th class="num">一二日均</th><th class="num">三至五日均</th><th class="num">六日日均</th><th class="num">週日均</th><th class="num">照目前速度售完</th><th class="num">{cl} 剩貨／缺口</th></tr></thead>
@@ -305,7 +328,7 @@ def main(src, out, delivered=26000, ch_path=None):
 </body></html>"""
     open(out, "w", encoding="utf-8").write(page)
     print(json.dumps({"last": last, "total": total, "avg7": round(avg7), "g": [round(v) for v in g_avg],
-                      "need_be": round(need_be), "be": round(be), "p_close": round(min(p_close, delivered)), "p_end": round(min(p_end, delivered))}, ensure_ascii=False))
+                      "need_be": round(need_be), "be": round(be), "sold_out_all": sold_out_all.isoformat() if sold_out_all else None, "all_sold": all_sold, "p_close": round(min(p_close, stock_px)), "p_end": round(min(p_end, stock_px))}, ensure_ascii=False))
 
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 26000, sys.argv[4] if len(sys.argv) > 4 else None)
