@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build the 全聯 sales tracking sheet (HTML with inline SVG) from daily.json.
 
-Usage: build_tracker.py <daily.json> <out.html> [delivered=26000]
+Usage: build_tracker.py <daily.json> <out.html> [delivered=26000] [channels.json]
+channels.json (optional) holds other-channel sales (團購、MOMO) that ship from the same stock.
 Render afterwards with reports/render-pdf.js; the page needs reports/report.css beside it.
 """
 import sys, json, datetime as dt, html
@@ -22,8 +23,13 @@ def key(name): return "花膠" if "花膠" in name else "干貝"
 def D(s): return dt.date.fromisoformat(s)
 def fmt(n): return f"{round(n):,}"
 
-def main(src, out, delivered=26000):
+def main(src, out, delivered=26000, ch_path=None):
     doc = json.load(open(src, encoding="utf-8"))
+    ch = {"花膠": 0, "干貝": 0}
+    if ch_path:
+        for r in json.load(open(ch_path, encoding="utf-8")).get("rows", []):
+            if r.get("qty"): ch[key(r.get("sku", ""))] += int(r["qty"])
+    ch_total = ch["花膠"] + ch["干貝"]
     by = {}
     pw = pq = 0
     for r in doc["rows"]:
@@ -194,6 +200,7 @@ def main(src, out, delivered=26000):
     per_stock = delivered / 2
     sku_info = []
     for k, nm in (("a", "花膠（御膳花膠金湯燉雞）"), ("b", "雞白湯（雞白湯鍋底）")):
+        stock_k = per_stock - ch["花膠" if k == "a" else "干貝"]
         cum_k = sum(x[k] for x in days)
         ga = []
         for g in range(3):
@@ -202,10 +209,10 @@ def main(src, out, delivered=26000):
         n_, d_ = cum_k, D(last); sold_out = None; path = [(D(last), cum_k)]
         while d_ < D(CLOSE) or (sold_out is None and d_ < D(CLOSE) + dt.timedelta(days=200)):
             d_ += dt.timedelta(days=1); n_ += ga[G(d_)]
-            if d_ <= D(CLOSE): path.append((d_, min(n_, per_stock)))
-            if sold_out is None and n_ >= per_stock: sold_out = d_
+            if d_ <= D(CLOSE): path.append((d_, min(n_, stock_k)))
+            if sold_out is None and n_ >= stock_k: sold_out = d_
         at_close = cum_k + sum(ga[G(D(last) + dt.timedelta(days=i))] for i in range(1, (D(CLOSE) - D(last)).days + 1))
-        sku_info.append({"k": k, "name": nm, "cum": cum_k, "g": ga, "avg": sum(x[k] for x in last7) / 7, "out": sold_out,
+        sku_info.append({"k": k, "name": nm, "cum": cum_k, "stock": stock_k, "ch": per_stock - stock_k, "g": ga, "avg": sum(x[k] for x in last7) / 7, "out": sold_out,
                          "at_close": at_close, "path": path, "series": [(D(x["d"]), 0) for x in days]})
         c = 0
         sku_info[-1]["series"] = []
@@ -228,9 +235,9 @@ def main(src, out, delivered=26000):
         pp = [(X(d), Y(v)) for d, v in si["path"]]
         s.append('<path d="' + " ".join(("M" if j == 0 else "L") + f"{px:.1f},{py:.1f}" for j, (px, py) in enumerate(pp)) + f'" fill="none" stroke="{col[si["k"]]}" stroke-width="1.6" stroke-dasharray="2 4"/>')
         if si["out"] and si["out"] <= D(CLOSE):
-            s.append(f'<circle cx="{X(si["out"]):.1f}" cy="{Y(per_stock):.1f}" r="4.5" fill="{col[si["k"]]}"/><text x="{X(si["out"]):.1f}" y="{Y(per_stock) + 18:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="{INK}">{si["out"].month}/{si["out"].day} 斷貨</text>')
-        end_v = min(si["at_close"], per_stock)
-        lab = f'{si["name"].split("（")[0]} {D(CLOSE).month}/{D(CLOSE).day} ' + (f'缺 {round(si["at_close"] - per_stock):,}' if si["at_close"] > per_stock else f'剩 {round(per_stock - si["at_close"]):,}')
+            s.append(f'<circle cx="{X(si["out"]):.1f}" cy="{Y(si["stock"]):.1f}" r="4.5" fill="{col[si["k"]]}"/><text x="{X(si["out"]):.1f}" y="{Y(si["stock"]) + 18:.1f}" text-anchor="middle" font-size="11.5" font-weight="700" fill="{INK}">{si["out"].month}/{si["out"].day} 斷貨</text>')
+        end_v = min(si["at_close"], si["stock"])
+        lab = f'{si["name"].split("（")[0]} {D(CLOSE).month}/{D(CLOSE).day} ' + (f'缺 {round(si["at_close"] - si["stock"]):,}' if si["at_close"] > si["stock"] else f'剩 {round(si["stock"] - si["at_close"]):,}')
         s.append(f'<text x="{L + pw_ + 6}" y="{Y(end_v) + (14 if si["k"] == "a" else -4):.1f}" font-size="11" font-weight="700" fill="{INK}">{lab}</text>')
     for m in ["2026-11-01", "2026-12-01", "2027-01-01", "2027-02-01", "2027-03-01", CLOSE]:
         dd = D(m)
@@ -241,10 +248,10 @@ def main(src, out, delivered=26000):
              f'<line x1="{lg + 80}" x2="{lg + 102}" y1="{lt}" y2="{lt}" stroke="#8C8C8C" stroke-width="2.6"/><text x="{lg + 106}" y="{lt + 4}" font-size="11" fill="{INK}">花膠</text></svg>')
     chart4 = "".join(s)
     sku_rows = "".join(
-        f'<tr><td>{si["name"]}</td><td class="num">{si["cum"]:,}</td><td class="num">{si["cum"] / per_stock * 100:.1f}%</td>'
+        f'<tr><td>{si["name"]}</td><td class="num">{int(si["ch"]):,}</td><td class="num">{int(si["stock"]):,}</td><td class="num">{si["cum"]:,}</td><td class="num">{si["cum"] / si["stock"] * 100:.1f}%</td>'
         f'<td class="num">{round(si["g"][0])}</td><td class="num">{round(si["g"][1])}</td><td class="num">{round(si["g"][2])}</td><td class="num">{round(si["avg"])}</td>'
         f'<td class="num">{si["out"].month}/{si["out"].day}</td>'
-        f'<td class="num">{("缺 " + format(round(si["at_close"] - per_stock), ",")) if si["at_close"] > per_stock else ("剩 " + format(round(per_stock - si["at_close"]), ","))}</td></tr>'
+        f'<td class="num">{("缺 " + format(round(si["at_close"] - si["stock"]), ",")) if si["at_close"] > si["stock"] else ("剩 " + format(round(si["stock"] - si["at_close"]), ","))}</td></tr>'
         for si in sku_info)
 
     rows = []
@@ -270,7 +277,7 @@ def main(src, out, delivered=26000):
   <div class="doc-sub">{html.escape(verdict)}</div>
 </div>
 <div class="verify">
-  <div class="v"><div class="lab">累計售出</div><div class="num">{total:,} 包</div><div class="sub">交貨 {delivered:,} 包的 {total / delivered * 100:.1f}%</div><div class="ok">花膠 {ta:,}、干貝 {tb:,}</div></div>
+  <div class="v"><div class="lab">累計售出</div><div class="num">{total:,} 包</div><div class="sub">交貨 {delivered:,} 包的 {total / delivered * 100:.1f}%</div><div class="ok">花膠 {ta:,}、干貝 {tb:,}{f"；另團購等 {ch_total:,} 包" if ch_total else ""}</div></div>
   <div class="v"><div class="lab">最近 7 天：一二／三至五／六日</div><div class="num">{round(g_avg[0])}／{round(g_avg[1])}／{round(g_avg[2])}</div><div class="sub">包／日；整週日均 {round(avg7)}</div><div class="ok">{last7[0]["d"][5:].replace("-", "/")}–{last[5:].replace("-", "/")}</div></div>
   <div class="v"><div class="lab">{cl} 結算前損益兩平所需</div><div class="num">{round(need_be)} 包／日</div><div class="sub">兩平 {fmt(be)} 包（{be / delivered * 100:.1f}%）</div><div class="ok">實際均價 ${P:.1f}，剩 {left_close} 天</div></div>
   <div class="v"><div class="lab">{cl} 結算前全數賣完所需</div><div class="num">{round(need_all)} 包／日</div><div class="sub">還剩 {delivered - total:,} 包</div><div class="ok">整案結算日 {D(CLOSE).year}/{cl}</div></div>
@@ -285,8 +292,8 @@ def main(src, out, delivered=26000):
 <div class="chartbox">{chart2}</div>
 <div class="cap">包；黑虛線是從開賣到 {cl} 結算日達損益兩平的進度線，金點線是照最近 7 天三個時段的日均推到 {cl}。</div>
 <h2 class="sec">兩支分開看：誰先斷貨</h2>
-<div class="tcap">包；每支交貨 {int(per_stock):,}；售完日與 {cl} 剩貨／缺口照最近 7 天三個時段的日均推估</div>
-<table class="fin"><thead><tr><th>品項</th><th class="num">累計</th><th class="num">售罄率</th><th class="num">一二日均</th><th class="num">三至五日均</th><th class="num">六日日均</th><th class="num">週日均</th><th class="num">照目前速度售完</th><th class="num">{cl} 剩貨／缺口</th></tr></thead>
+<div class="tcap">包；每支交貨 {int(per_stock):,}，扣掉團購等其他渠道已出貨後為全聯可賣量；售完日與 {cl} 剩貨／缺口照最近 7 天三個時段的日均推估</div>
+<table class="fin"><thead><tr><th>品項</th><th class="num">其他渠道已出</th><th class="num">全聯可賣</th><th class="num">全聯累計</th><th class="num">售罄率</th><th class="num">一二日均</th><th class="num">三至五日均</th><th class="num">六日日均</th><th class="num">週日均</th><th class="num">照目前速度售完</th><th class="num">{cl} 剩貨／缺口</th></tr></thead>
 <tbody>{sku_rows}</tbody></table>
 <div class="chartbox" style="margin-top:10px">{chart4}</div>
 <div class="cap">包；實線為實際累計，點線為照目前速度推到 {cl}，到頂即斷貨。</div>
@@ -301,4 +308,4 @@ def main(src, out, delivered=26000):
                       "need_be": round(need_be), "be": round(be), "p_close": round(min(p_close, delivered)), "p_end": round(min(p_end, delivered))}, ensure_ascii=False))
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 26000)
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 26000, sys.argv[4] if len(sys.argv) > 4 else None)

@@ -195,7 +195,7 @@
   .ai-item a, #fileList a{ color:var(--accent); }
   .actual-kpis{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
   @media (max-width:760px){ .actual-kpis{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  #soldKpis{ grid-template-columns:repeat(4, minmax(0,1fr)); }
+  #soldKpis{ grid-template-columns:repeat(3, minmax(0,1fr)); }
   @media (max-width:900px){ #soldKpis{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
   td.src{ font-size:11.5px; color:var(--ink-faint); text-align:left; }
   .callout{ background:var(--surface-2); border-radius:12px; padding:12px 16px; font-size:13px; color:var(--ink-muted); }
@@ -270,6 +270,10 @@
     <div class="card-body">
       <div class="actual-kpis" id="soldKpis"></div>
       <div class="scrollwrap"><table id="tblSold"></table></div>
+      <div>
+        <div class="card-head" style="margin-bottom:8px"><div><p class="group-title" style="margin:0">其他渠道銷售（團購、MOMO 等，不經全聯）</p><span class="hint">從第一批庫存出貨，實收直接入帳、不扣全聯通路費。到「實際結算 → 其他渠道」新增或修改。</span></div></div>
+        <div class="scrollwrap"><table id="tblChannels"></table></div>
+      </div>
     </div>
   </section>
 
@@ -346,6 +350,7 @@
             <button type="button" class="chip" data-dt="sales" aria-pressed="false">銷售資料</button>
             <button type="button" class="chip" data-dt="expenses" aria-pressed="false">費用資料</button>
             <button type="button" class="chip" data-dt="daily" aria-pressed="false">逐日銷售</button>
+            <button type="button" class="chip" data-dt="channels" aria-pressed="false">其他渠道</button>
           </div>
           <div class="btn-row">
             <button class="btn small" id="btnAddRow" type="button">＋ 新增一列</button>
@@ -1198,7 +1203,8 @@
   function projectPlan(plan){
     var pj = state.proj, b2 = state.b2;
     var m100 = model(state, 100, { plan:plan }), m100b1 = model(state, 100, { plan:"13k" });
-    var stock1 = m100b1.delivered, stockAll = m100.delivered;
+    var chT = channelTotals();
+    var stock1 = m100b1.delivered - chT.q, stockAll = m100.delivered - chT.q;
     var sold = Math.min(+pj.sold || 0, stock1), avail = stock1 - sold, soldOut = null, gapDays = 0;
     for (var d = addDays(pj.asOf, 1); d <= pj.end; d = addDays(d, 1)){
       if (plan === "16k" && d === b2.arrive) avail += stockAll - stock1;
@@ -1209,10 +1215,10 @@
       if (avail <= 0 && !soldOut) soldOut = d;
     }
     if (plan === "16k" && pj.end < b2.arrive) avail += stockAll - stock1;
-    var pctSold = stockAll ? sold / stockAll * 100 : 0;
+    var pctSold = m100.delivered ? sold / m100.delivered * 100 : 0;   // channel packs stay in the model as unsold stock; their revenue is added below
     var r = model(state, pctSold, { plan:plan });
     var left = stockAll - sold;
-    var net = r.net + (pj.clear ? left * (+b2.ecPrice || 0) : 0);
+    var net = r.net + chT.rev + (pj.clear ? left * (+b2.ecPrice || 0) : 0);
     return { sold:sold, left:left, soldOut:soldOut, gap:gapDays, pct:pctSold, net:net, stock:stockAll };
   }
 
@@ -1237,7 +1243,7 @@
                            : monthly.map(function(r){ return { m:r.month, d:null, sku:r.sku, q:(+r.qty || 0) - (+r.ret || 0), p:r.price != null ? +r.price : avgPrice(state) }; });
     if (!src.length){
       $("soldTitle").textContent = "實際已售　已確認銷售金額";
-      $("soldKpis").innerHTML = "<div class='empty'>還沒有實際銷售資料。</div>"; $("tblSold").innerHTML = ""; return;
+      $("soldKpis").innerHTML = "<div class='empty'>還沒有實際銷售資料。</div>"; $("tblSold").innerHTML = ""; $("tblChannels").innerHTML = ""; return;
     }
     var inR = state.inRate / 100;
     function net(p){ var pin = p * inR; return pin - (p * state.logi / 100 * TAX + pin * (state.wh + state.svc) / 100 * TAX); }
@@ -1258,6 +1264,17 @@
       { l:"廠商實收・全聯進價（" + taxLabel() + "）", v:money(tx(tot.pin)), n:"售價 × " + state.inRate + "%" },
       { l:"扣通路費後應收（" + taxLabel() + "）", v:money(tx(tot.net)), n:"未扣 DM 檔期費；全聯於次月底回款" }
     ];
+    var ct = channelTotals();
+    if (ct.q){
+      tiles.push({ l:"其他渠道實收（" + taxLabel() + "）", v:money(tx(ct.rev)), n:nf0.format(ct.q) + " 包；" + Object.keys(ct.bySku).map(function(k){ return skuLabel(k) + " " + nf0.format(ct.bySku[k]); }).join("、") });
+      tiles.push({ l:"合計已售（全聯＋其他渠道）", v:nf0.format(tot.q + ct.q) + " 包", n:"占第一批交貨 " + pct(delivered ? (tot.q + ct.q) / delivered : 0) + "；應收＋實收 " + money(tx(tot.net + ct.rev)) });
+    }
+    var ch = "<thead><tr><th>日期</th><th>渠道</th><th>品項</th><th class='num'>包數</th><th class='num'>實收／包</th><th class='num'>實收金額</th><th>備註</th></tr></thead><tbody>";
+    var crow = (act.channels && act.channels.rows || []).filter(function(r){ return +r.qty; });
+    if (!crow.length) ch += "<tr><td colspan='7' class='empty'>尚無其他渠道銷售。</td></tr>";
+    crow.forEach(function(r){ ch += "<tr><td>" + esc(r.d || "") + "</td><td>" + esc(r.ch || "") + "</td><td>" + esc(skuLabel(skuKey(r.sku))) + "</td><td class='num'>" + nf0.format(+r.qty) + "</td><td class='num'>" + nf2.format(tx(+r.net || 0)) + "</td><td class='num'>" + acct(tx((+r.qty) * (+r.net || 0))) + "</td><td>" + esc(r.note || "") + "</td></tr>"; });
+    if (crow.length) ch += "<tr class='total'><td colspan='3'>合計</td><td class='num'>" + nf0.format(ct.q) + "</td><td class='num'>" + nf2.format(tx(ct.q ? ct.rev / ct.q : 0)) + "</td><td class='num'>" + acct(tx(ct.rev)) + "</td><td></td></tr>";
+    $("tblChannels").innerHTML = ch + "</tbody>";
     $("soldKpis").innerHTML = tiles.map(function(t){ return "<div class='kpi'><div class='label'>" + esc(t.l) + "</div><div class='value'>" + esc(t.v) + "</div><div class='note'>" + esc(t.n) + "</div></div>"; }).join("");
     function due(m){ var y = +m.slice(0, 4), mo = +m.slice(5, 7) + 1; if (mo > 12){ mo = 1; y++; } var d = new Date(Date.UTC(y, mo, 0)); return y + "/" + mo + "/" + d.getUTCDate(); }
     var h = "<thead><tr><th>銷售月份</th><th class='num'>包數</th><th class='num'>全聯銷售額</th><th class='num'>廠商實收（進價）</th><th class='num'>扣通路費後應收</th><th class='num'>預計回款</th></tr></thead><tbody>";
@@ -1353,14 +1370,29 @@
       { k:"cat", h:"類別", t:"cat" }, { k:"amt", h:"金額（含稅）", t:"num" } ] },
     daily: { label:"逐日銷售", cols:[
       { k:"d", h:"日期", t:"text" }, { k:"sku", h:"品項", t:"text" },
-      { k:"qty", h:"銷量", t:"num" }, { k:"price", h:"末售價（含稅）", t:"num" } ] }
+      { k:"qty", h:"銷量", t:"num" }, { k:"price", h:"末售價（含稅）", t:"num" } ] },
+    channels: { label:"其他渠道", cols:[
+      { k:"d", h:"日期", t:"text" }, { k:"ch", h:"渠道", t:"text" }, { k:"sku", h:"品項", t:"text" },
+      { k:"qty", h:"包數", t:"num" }, { k:"net", h:"實收／包（含稅）", t:"num" }, { k:"note", h:"備註", t:"text" } ] }
   };
   var CATS = [
     { k:"marketing", h:"行銷" }, { k:"dm", h:"DM" }, { k:"test", h:"檢驗" },
     { k:"plate", h:"印刷版費" }, { k:"inbound", h:"進倉運費" }, { k:"other", h:"其他" }
   ];
-  var act = { production:null, sales:null, expenses:null, daily:null, files:null }; // {rows, fileName, updatedAt}
-  var DOCS = ["production", "sales", "expenses", "daily", "files"];
+  var act = { production:null, sales:null, expenses:null, daily:null, channels:null, files:null }; // {rows, fileName, updatedAt}
+  var DOCS = ["production", "sales", "expenses", "daily", "channels", "files"];
+  // 其他渠道（團購、MOMO 等）：不經全聯、從第一批庫存出貨，per plan SKU index.
+  function channelTotals(){
+    var out = { q:0, rev:0, bySku:{}, byCh:{} };
+    (act.channels && act.channels.rows || []).forEach(function(r){
+      var q = +r.qty || 0, n = +r.net || 0; if (!q) return;
+      out.q += q; out.rev += q * n;
+      var k = skuKey(r.sku); out.bySku[k] = (out.bySku[k] || 0) + q;
+      var c = (r.ch || "其他").trim() || "其他";
+      var x = out.byCh[c] || (out.byCh[c] = { q:0, rev:0, rows:[] }); x.q += q; x.rev += q * n; x.rows.push(r);
+    });
+    return out;
+  }
   var actDemo = false;
   var actTab = "production";
   var db = null, dbReady = false;
@@ -2099,6 +2131,8 @@
     });
 
     var hasProd = prod.length > 0;
+    var chT = channelTotals();
+    Object.keys(chT.bySku).forEach(function(k){ g(k); });
     var skus = order.map(function(k){
       var x = groups[k], i = k[0] === "#" ? +k.slice(1) : -1;
       x.name = skuLabel(k);
@@ -2107,8 +2141,9 @@
       if (!x.produced && !x.delivered && i >= 0 && !hasProd){ // no production file yet: fall back to plan quantities
         x.delivered = +state.skus[i].qty; x.broken = +state.skus[i].broken; x.produced = x.delivered + x.broken; x.qtyFromPlan = true;
       }
-      x.unsold = Math.max(0, x.delivered - x.sold);
-      x.cogs = x.sold * x.cost;
+      x.chQty = chT.bySku[k] || 0;
+      x.unsold = Math.max(0, x.delivered - x.sold - x.chQty);
+      x.cogs = (x.sold + x.chQty) * x.cost;
       x.prodCost = x.produced * x.cost;
       x.sell = x.delivered ? x.sold / x.delivered : 0;
       x.avgPrice = x.sold ? x.retail / x.sold : 0;
@@ -2138,9 +2173,10 @@
       costFromPlan: skus.some(function(x){ return x.costFromPlan && x.produced; }),
       missingPrice: sales.filter(function(r){ return r.price == null || r.price === ""; }).length
     };
-    a.sell = delivered ? sold / delivered : 0;
+    a.chQty = chT.q; a.chRev = chT.rev;
+    a.sell = delivered ? (sold + chT.q) / delivered : 0;
     a.avgPrice = sold ? a.retail / sold : 0;
-    a.gross = a.rev - a.cogs;
+    a.gross = a.rev + a.chRev - a.cogs;
     var fixedSum = fixed.marketing.v + fixed.dm.v + fixed.test.v + fixed.plate.v + fixed.inbound.v + fixed.other.v;
     // 至今：未售品仍是庫存（按成本留在帳上），只認破損損耗，不計逆物流。
     var brokenCost = skus.reduce(function(s, x){ return s + Math.max(0, x.produced - x.delivered) * x.cost; }, 0);
@@ -2169,7 +2205,7 @@
     var tiles = [
       { l:"若現在結案淨利（" + taxLabel() + "）", v:money(tx(a.close.net)), n:"未售品全數退回、認列損耗與逆物流", neg:a.close.net < 0 },
       { l:"至今淨利（" + taxLabel() + "）", v:money(tx(a.now.net)), n:"未售 " + nf0.format(Math.round(a.unsold)) + " 包仍當庫存（成本 " + money(tx(a.now.inventory)) + "）", neg:a.now.net < 0 },
-      { l:"實際售罄率", v:pct(a.sell), n:"售出 " + nf0.format(Math.round(a.sold)) + "／交貨 " + nf0.format(Math.round(a.delivered)) + " 包" },
+      { l:"實際售罄率", v:pct(a.sell), n:"全聯售出 " + nf0.format(Math.round(a.sold)) + (a.chQty ? "＋其他渠道 " + nf0.format(a.chQty) : "") + "／交貨 " + nf0.format(Math.round(a.delivered)) + " 包" },
       { l:"實際均價（含稅末售價）", v:a.avgPrice ? "$" + nf2.format(a.avgPrice) : "—", n:"V7 假設 $" + nf2.format(avgPrice(state)) },
       { l:"對 V7 同售罄率預估", v:money(tx(a.close.net - plan.net)), n:"V7 在 " + pct(a.sell) + " 售罄時為 " + money(tx(plan.net)), neg:a.close.net - plan.net < 0 },
       { l:"對 V7 中性 90%", v:money(tx(a.close.net - plan90.net)), n:"V7 中性淨利 " + money(tx(plan90.net)), neg:a.close.net - plan90.net < 0 }
@@ -2189,8 +2225,9 @@
 
     // P&L comparison
     var rows = [
-      ["售出量（包）", a.sold, a.sold, plan.sold, "raw"],
-      ["營業收入（進價）", a.rev, a.rev, plan.rev, 1],
+      ["售出量（包，含其他渠道）", a.sold + a.chQty, a.sold + a.chQty, plan.sold, "raw"],
+      ["營業收入（全聯進價）", a.rev, a.rev, plan.rev, 1],
+      ["營業收入（其他渠道實收）", a.chRev, a.chRev, 0, 1],
       ["（－）營業成本 COGS", -a.cogs, -a.cogs, -plan.cogs, 1],
       ["＝營業毛利", a.gross, a.gross, plan.gross, 1, "total"],
       ["全聯通路費（物流＋前進倉＋德明）", -a.fees, -a.fees, -(plan.logiWh + plan.svc), 1, "sub-row"],
@@ -2339,7 +2376,7 @@
     var box = $("dailyBody"), s = dailySeries();
     $("in-endDate").value = state.endDate;
     if (!s){ box.innerHTML = "<div class='empty'>還沒有逐日銷售資料。把全聯的「每日銷量統計表」直接丟進上面的上傳區，日期橫列、品項直列的格式會自動辨識。</div>"; return; }
-    var delivered = model(state, 100).delivered;
+    var delivered = model(state, 100).delivered - channelTotals().q;
     // Actual weighted average price when the daily rows carry one; otherwise the parameter price.
     var pw = 0, pq = 0;
     docOf("daily").rows.forEach(function(r){ if (r.price != null && r.qty){ pw += r.price * r.qty; pq += r.qty; } });
@@ -2514,7 +2551,8 @@
       var blank = { production:{ batch:"", sku:state.skus[0] ? state.skus[0].name : "", produced:null, broken:0, delivered:null, cost:null },
                     sales:{ month:"", sku:state.skus[0] ? state.skus[0].name : "", qty:null, ret:0, price:null },
                     expenses:{ date:"", item:"", cat:"marketing", amt:null },
-                    daily:{ d:"", sku:state.skus[0] ? state.skus[0].name : "", qty:null, price:null } }[actTab];
+                    daily:{ d:"", sku:state.skus[0] ? state.skus[0].name : "", qty:null, price:null },
+                    channels:{ d:new Date().toISOString().slice(0, 10), ch:"團購", sku:state.skus[0] ? state.skus[0].name : "", qty:null, net:null, note:"" } }[actTab];
       d.rows.push(blank); touch(actTab); persist(actTab, true); renderActualAll();
     });
     function twoStep(btn, label, fn){
