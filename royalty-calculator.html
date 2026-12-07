@@ -204,7 +204,7 @@
 <main class="page">
   <nav class="prod-switch" aria-label="選擇商品">
     <button type="button" id="swJiaozi" aria-pressed="true">泰Chill 打拋豬煎餃<small>已簽約 · 分潤對象：娘娘團隊</small></button>
-    <button type="button" id="swDanjiao" aria-pressed="false">麻辣香菜蛋餃<small>洽談中 · 分潤對象：撈王總公司</small></button>
+    <button type="button" id="swDanjiao" aria-pressed="false">麻辣香菜蛋餃<small>MOU 已簽署 · 分潤對象：撈王總公司</small></button>
     <button type="button" id="swFamily" aria-pressed="false">全家 鮮食聯名<small>已簽約 · 阿爾法直接收授權金</small></button>
   </nav>
 
@@ -474,9 +474,9 @@
 
 <div class="prod" id="prodDanjiao" hidden>
   <section class="hero">
-    <h2 style="font-size:22px">麻辣香菜蛋餃：龍鳳付阿爾法多少，阿爾法再分撈王多少 <span class="status">洽談中</span></h2>
-    <p>尚未簽約，依目前談定的條件建模：龍鳳出貨價暫定每盒 59 元（8 粒裝，100 克／盒）、製造成本 32 元、目標 20,000 盒；阿爾法抽 5% 權利金，撈王總公司分走其中 25%，沒有其他費用。所有參數都可改。</p>
-    <div class="source">尚無合約文字，數字為目前談定條件。已確認：撈王不收一次性權利金、沒有未售庫存處理費、撈王分潤為阿爾法權利金的 25%。結算週期與含稅與否尚待簽約確認。</div>
+    <h2 style="font-size:22px">麻辣香菜蛋餃：龍鳳付阿爾法多少，阿爾法再分撈王多少 <span class="status">MOU 已簽署</span></h2>
+    <p>依 2026/10/27 簽署的聯名備忘錄建模。乙方是阿爾法旗下的希塔食品，龍鳳以含稅出廠價 32 元為基準，按未稅 30.48 元的 5% 付授權金，約 1.52 元／盒，月結。建議售價 59 元含稅是零售價，不是授權金基準。首批 20,000 盒，合作期間 2026/11/01 到 2027/10/31。</p>
+    <div class="source">依據：《聯名合作備忘錄 MOU：撈王 X 龍鳳 香菜麻辣蛋餃》第三、八條，與《商標使用協議書》。撈王分走授權金 25% 是使用者提供的條件，不在這兩份文件內，商標使用協議書把授權費用指向 2024/11/20 的合資協議書。</div>
   </section>
 
   <section class="kpi-grid" aria-label="重點數字">
@@ -496,15 +496,15 @@
       <div class="delta" id="dNetSub">—</div>
     </div>
     <div class="kpi">
-      <div class="label">龍鳳 每盒毛利（扣權利金後）</div>
-      <div class="value num" id="dLfMargin">—</div>
-      <div class="delta" id="dLfMarginSub">—</div>
+      <div class="label">目標盒數全部出貨 阿爾法淨留</div>
+      <div class="value num" id="dFull">—</div>
+      <div class="delta" id="dFullSub">—</div>
     </div>
   </section>
 
   <section class="card" id="dActualCard">
     <h2>實際銷售記錄</h2>
-    <p class="sub">龍鳳每週回報的累計銷量。每次回報新增一列，填入累計包數，權利金與撈王分潤依上方參數自動計算。回報以包計，視同 1 盒。</p>
+    <p class="sub">龍鳳每週回報的累計銷量。每次回報新增一列，填入累計包數，權利金與撈王分潤依上方參數自動計算。回報以包計，視同 1 盒。權利金的基準是龍鳳當期出廠出貨且未退回的盒數，回報若是終端銷售量會有差距。</p>
     <div class="card-body">
       <div class="kpi-grid" aria-label="最新回報">
         <div class="kpi lf"><div class="label">累計銷量，最新回報</div><div class="value num" id="daQty">—</div><div class="delta" id="daQtySub">—</div></div>
@@ -542,7 +542,7 @@
     <div class="column">
       <section class="card">
         <h2>假設設定</h2>
-        <p class="sub">預設值為目前洽談中的條件。</p>
+        <p class="sub">預設值取自聯名備忘錄。</p>
         <div class="card-body">
           <div class="group-title">銷售情境</div>
           <div class="field">
@@ -559,31 +559,23 @@
             </div>
           </div>
 
-          <div class="group-title">價格與成本</div>
+          <div class="group-title">價格</div>
           <div class="two">
             <div class="field">
-              <label for="dPrice">出貨價（元／盒）</label>
-              <input type="number" id="dPrice" min="0" step="1" value="59">
-              <span class="hint">暫定 59，8 粒裝，100 克／盒</span>
+              <label for="dPrice">出廠價，含稅（元／盒）</label>
+              <input type="number" id="dPrice" min="0" step="1" value="32">
+              <span class="hint">授權金基準，MOU 固定</span>
             </div>
             <div class="field">
-              <label for="dCost">製造成本（元／盒）</label>
-              <input type="number" id="dCost" min="0" step="1" value="32">
-              <span class="hint">龍鳳端成本</span>
+              <label for="dRetail">建議售價，含稅（元／盒）</label>
+              <input type="number" id="dRetail" min="0" step="1" value="59">
+              <span class="hint">8 粒裝，100 克／盒，僅供參考</span>
             </div>
           </div>
-          <div class="two">
-            <div class="field">
-              <label for="dVat">營業稅率（%）</label>
-              <input type="number" id="dVat" min="0" max="100" step="0.5" value="5">
-            </div>
-            <div class="field">
-              <label>權利金計價基礎</label>
-              <div class="seg" role="group" aria-label="計價基礎">
-                <button type="button" id="dBasisIncl" aria-pressed="true">直接計</button>
-                <button type="button" id="dBasisExcl" aria-pressed="false">換算未稅</button>
-              </div>
-            </div>
+          <div class="field">
+            <label for="dVat">營業稅率（%）</label>
+            <input type="number" id="dVat" min="0" max="100" step="0.5" value="5">
+            <span class="hint">未稅出廠價 = 含稅 ÷ 1.05，約 30.48 元</span>
           </div>
 
           <div class="group-title">分潤條件</div>
@@ -591,7 +583,7 @@
             <div class="field">
               <label for="dRate">阿爾法權利金率（%）</label>
               <input type="number" id="dRate" min="0" max="100" step="0.5" value="5">
-              <span class="hint">按出貨價 × 銷售盒數</span>
+              <span class="hint">按未稅出廠價 × 出貨盒數</span>
             </div>
             <div class="field">
               <label for="dLwShare">撈王分潤比例（%）</label>
@@ -600,8 +592,14 @@
             </div>
           </div>
 
+          <div class="group-title">首批庫存出清，選填</div>
+          <div class="field">
+            <label for="dDispose">未售庫存出清成本合計（元）</label>
+            <input type="number" id="dDispose" min="0" step="1000" value="0">
+            <span class="hint">MOU 第三條：雙方各分攤 50%，阿爾法分攤上限為已收授權金的 50%。</span>
+          </div>
           <div class="btn-row" style="margin-top:6px">
-            <button class="btn ghost" type="button" id="dReset">回復洽談預設值</button>
+            <button class="btn ghost" type="button" id="dReset">回復合約預設值</button>
           </div>
         </div>
       </section>
@@ -645,11 +643,11 @@
 
       <section class="card">
         <h2>每盒拆解</h2>
-        <p class="sub">從龍鳳的 59 元出貨價往下拆，看權利金佔龍鳳毛利多少。</p>
+        <p class="sub">從建議售價往下拆，看授權金與撈王分潤。</p>
         <div class="card-body">
           <div class="table-wrap">
             <table aria-label="每盒拆解">
-              <thead><tr><th>項目</th><th>每盒（元）</th><th>佔出貨價</th><th>佔龍鳳毛利</th></tr></thead>
+              <thead><tr><th>項目</th><th>每盒（元）</th><th>佔授權金</th></tr></thead>
               <tbody id="dPerBoxBody"></tbody>
             </table>
           </div>
@@ -658,19 +656,13 @@
 
       <section class="card">
         <h2>敏感度</h2>
-        <p class="sub">左表改銷量，右表改出貨價（若最終出貨價不是 59）。</p>
+        <p class="sub">改銷量看授權金與分潤。出廠價依 MOU 固定，不列價格敏感度。8,000 盒是首批 20,000 盒的 40%。</p>
         <div class="card-body">
           <div class="sched">
             <div class="table-wrap">
               <table aria-label="銷量敏感度">
                 <thead><tr><th>銷售盒數</th><th>龍鳳付</th><th>撈王得</th><th>阿爾法淨留</th></tr></thead>
                 <tbody id="dSensQty"></tbody>
-              </table>
-            </div>
-            <div class="table-wrap">
-              <table aria-label="價格敏感度">
-                <thead><tr><th>出貨價</th><th>龍鳳付</th><th>撈王得</th><th>阿爾法淨留</th></tr></thead>
-                <tbody id="dSensPrice"></tbody>
               </table>
             </div>
           </div>
@@ -691,15 +683,31 @@
       </section>
 
       <section class="card">
+        <h2>月結收款時程</h2>
+        <p class="sub">龍鳳次月 10 日前提供上月報表，希塔食品核對後開立發票，龍鳳在收到發票後的次月 5 日前付款。</p>
+        <div class="card-body">
+          <div class="table-wrap">
+            <table aria-label="月結時程">
+              <thead><tr><th>銷售月份</th><th>龍鳳報表期限</th><th>最晚付款日</th></tr></thead>
+              <tbody id="dPayBody"></tbody>
+            </table>
+          </div>
+          <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">假設發票在收到報表的當月內開立，開票晚一個月，付款也晚一個月。逾期每日按未付款項千分之一計違約金，匯費由龍鳳負擔。</p>
+        </div>
+      </section>
+
+      <section class="card">
         <h2>解讀與待確認事項</h2>
         <div class="card-body">
           <ul class="notes" style="margin:0;padding-left:18px">
-            <li><b>5% 的基礎。</b>假設是龍鳳出貨價 59 元的 5%，每盒 2.95 元，與煎餃 MOU「出廠價 × 比率 × 銷售包數」同一邏輯。若改按零售價或龍鳳毛利計算，金額不同。</li>
-            <li><b>撈王的 25% 已確認。</b>撈王分的是阿爾法權利金的 25%，每盒 0.74 元。撈王不收一次性權利金，也沒有未售庫存處理費，阿爾法這邊沒有其他成本。</li>
-            <li><b>59 元含稅與否。</b>煎餃 MOU 的 90 元寫明含稅，蛋餃的 59 元尚未寫明。預設直接以 59 計；換算未稅後，權利金與撈王分潤各少約 4.8%。</li>
-            <li><b>成本 32 元是龍鳳的數字。</b>本頁的龍鳳毛利只用於談判參考，阿爾法的收入不受成本影響。</li>
-            <li><b>結算週期。</b>龍鳳與阿爾法之間假設比照煎餃 MOU 月結；阿爾法與撈王之間的結算週期尚未談定。</li>
-            <li><b>實際銷售記錄的口徑。</b>龍鳳回報的是累計包數，全聯以外通路的起算日信中沒寫。回報沒有列阿爾法集團通路，先視為 0。權利金按龍鳳出貨價乘銷量算，與回報是否為出貨或終端銷售無關，需向龍鳳確認回報口徑。</li>
+            <li><b>授權金基準是出廠價 32 元，不是 59 元。</b>59 元是建議售價。MOU 以含稅出廠價 32 元除以 1.05，得未稅約 30.48 元，固定不變，乘 5% 約 1.52 元／盒。不因龍鳳對通路的折讓或促銷調整，當期總額四捨五入至整數元。</li>
+            <li><b>計算的盒數是出貨量。</b>指龍鳳當期出廠出貨且未退回的盒數，含出貨給阿爾法通路的，報表要分列，退貨在次期扣抵。龍鳳回報的「銷售包數」是否同一口徑，要向龍鳳確認。免費提供的 300 盒不計。</li>
+            <li><b>撈王的 25% 無法核對。</b>商標使用協議書只寫授權費用依 2024/11/20 的合資協議書，該份不在手上。25% 為使用者提供，請對照合資協議書。</li>
+            <li><b>商標使用協議書這份掃描檔不完整。</b>丙方阿爾法法王沒有簽章，簽署日期也是空白。請確認有完整簽署版。</li>
+            <li><b>庫存風險。</b>首批 20,000 盒到期未售完的出清成本，雙方各分攤 50%，阿爾法的分攤上限是已收授權金的 50%。上市滿六個月累計銷售未達首批 40%，也就是 8,000 盒，任一方可要求協商。追加生產由龍鳳自負。</li>
+            <li><b>查核與逾期。</b>查核短少達 3% 以上，龍鳳要補差額、負擔查核費用，並按短少金額一倍付違約金。付款逾期每日按未付款項千分之一計。</li>
+            <li><b>阿爾法自己通路的進貨。</b>阿爾法向龍鳳採購每盒 32 元含稅，每次至少 20 箱即 500 盒，這些出貨一樣計入授權金基準。</li>
+            <li><b>實際銷售記錄的口徑。</b>全聯以外通路的起算日信中沒寫。回報沒有列阿爾法集團通路，先視為 0。</li>
           </ul>
         </div>
       </section>
@@ -1074,13 +1082,21 @@
 <script>
 (function(){
   const $ = id => document.getElementById(id);
-  const D = { target:20000, sold:20000, price:59, cost:32, vat:5, basis:'incl', rate:5, lwShare:25, launch:'2026-12-04' };
+  const D = { target:20000, sold:20000, price:32, retail:59, vat:5, rate:5, lwShare:25, dispose:0, launch:'2026-12-04' };
   const defaultReports = () => [{ date:'2026-12-06', stores:1001, total:1305, px:771, other:4375, alpha:null }];
   const fresh = () => Object.assign({}, D, { reports: defaultReports() });
-  const IDS = { dTarget:'target', dSold:'sold', dPrice:'price', dCost:'cost', dVat:'vat', dRate:'rate', dLwShare:'lwShare' };
-  const KEY = 'danjiao-royalty-v3';
+  const IDS = { dTarget:'target', dSold:'sold', dPrice:'price', dRetail:'retail', dVat:'vat', dRate:'rate', dLwShare:'lwShare', dDispose:'dispose' };
+  const KEY = 'danjiao-royalty-v4', OLD_KEY = 'danjiao-royalty-v3';
   let s = fresh();
-  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') { s = Object.assign(fresh(), v); if (!Array.isArray(s.reports) || !s.reports.length) s.reports = defaultReports(); } } catch(e){}
+  try {
+    let v = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!v || typeof v !== 'object') {
+      // first load after the terms changed to the signed MOU: keep entered reports, launch date and target only
+      const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+      if (old && typeof old === 'object') v = { reports: old.reports, launch: old.launch, target: old.target };
+    }
+    if (v && typeof v === 'object') { s = Object.assign(fresh(), v); if (!Array.isArray(s.reports) || !s.reports.length) s.reports = defaultReports(); }
+  } catch(e){}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
   const fmt0 = n => 'NT$ ' + (Math.round(n) || 0).toLocaleString('zh-TW');
   const fmt2 = n => 'NT$ ' + n.toLocaleString('zh-TW', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -1088,16 +1104,16 @@
   const boxes = n => Math.round(n).toLocaleString('zh-TW') + ' 盒';
   const cell = (v, cls) => '<td class="num' + (cls ? ' ' + cls : '') + '">' + v + '</td>';
 
-  function compute(st, soldO, priceO){
+  function compute(st, soldO){
     const sold = soldO == null ? st.sold : soldO;
-    const price = priceO == null ? st.price : priceO;
-    const base = st.basis === 'incl' ? price : price/(1+st.vat/100);
+    const base = Math.round(st.price / (1 + st.vat/100) * 100) / 100;
     const royaltyPer = base * st.rate/100;
+    const royalty = Math.round(royaltyPer * sold);
     const lwPer = royaltyPer * st.lwShare/100;
-    const royalty = royaltyPer * sold, lw = lwPer * sold;
-    const net = royalty - lw;
-    const gmPer = base - st.cost;
-    return { sold, base, royaltyPer, lwPer, royalty, lw, net, gmPer };
+    const lw = royalty * st.lwShare/100;
+    const inv = Math.min(st.dispose * 0.5, royalty * 0.5);
+    const net = royalty - lw - inv;
+    return { sold, base, royaltyPer, lwPer, royalty, lw, inv, net };
   }
 
   function render(){
@@ -1108,41 +1124,38 @@
     $('dLwSub').textContent = fmt2(r.lwPer) + ' /盒，佔權利金 ' + (r.royalty > 0 ? pct(r.lw/r.royalty) : '—');
     $('dNet').textContent = fmt0(r.net);
     $('dNet').classList.toggle('neg', r.net < 0);
-    $('dNetSub').textContent = fmt2(r.royaltyPer - r.lwPer) + ' /盒，佔權利金 ' + (r.royalty > 0 ? pct(r.net/r.royalty) : '—');
-    $('dLfMargin').textContent = fmt2(r.gmPer - r.royaltyPer);
-    $('dLfMarginSub').textContent = '毛利 ' + fmt2(r.gmPer) + ' − 權利金 ' + fmt2(r.royaltyPer) + '，權利金佔毛利 ' + (r.gmPer > 0 ? pct(r.royaltyPer/r.gmPer) : '—');
+    $('dNetSub').textContent = '佔權利金 ' + (r.royalty > 0 ? pct(r.net/r.royalty) : '—') + (r.inv ? '，已扣庫存分攤 ' + fmt0(r.inv) : '');
+    const full = compute(s, s.target);
+    $('dFull').textContent = fmt0(full.net);
+    $('dFullSub').textContent = boxes(s.target) + ' 全部出貨：授權金 ' + fmt0(full.royalty) + '，撈王 ' + fmt0(full.lw);
 
     $('dfLf').textContent = fmt0(r.royalty);
     $('dfLfFoot').textContent = '付出權利金：' + fmt2(r.royaltyPer) + ' /盒 × ' + boxes(r.sold);
     $('dfAlpha').textContent = fmt0(r.net);
-    $('dfAlphaFoot').textContent = '淨留（收 ' + fmt0(r.royalty) + '，付撈王 ' + fmt0(r.lw) + '）';
+    $('dfAlphaFoot').textContent = '淨留（收 ' + fmt0(r.royalty) + '，付撈王 ' + fmt0(r.lw) + (r.inv ? '，庫存分攤 ' + fmt0(r.inv) : '') + '）';
     $('dfLw').textContent = fmt0(r.lw);
     $('dfLwFoot').textContent = '收到：' + fmt2(r.lwPer) + ' /盒 × ' + boxes(r.sold);
 
     const rows = [];
-    rows.push('<tr><td>權利金<span class="sub">' + fmt2(r.base) + ' × ' + s.rate + '% = ' + fmt2(r.royaltyPer) + ' /盒</span></td>' + cell(fmt0(r.royalty)) + cell(fmt0(r.lw)) + cell(fmt0(r.royalty - r.lw)) + '</tr>');
+    rows.push('<tr><td>產品授權金<span class="sub">' + fmt2(r.base) + ' × ' + s.rate + '% = ' + fmt2(r.royaltyPer) + ' /盒，四捨五入至整數元</span></td>' + cell(fmt0(r.royalty)) + cell(fmt0(r.lw)) + cell(fmt0(r.royalty - r.lw)) + '</tr>');
+    if (r.inv) rows.push('<tr><td>未售庫存出清分攤<span class="sub">' + fmt0(s.dispose) + ' × 50%，上限為授權金的 50%</span></td><td>—</td><td>—</td>' + cell(fmt0(-r.inv), 'neg') + '</tr>');
     rows.push('<tr class="total"><td>合計</td>' + cell(fmt0(r.royalty)) + cell(fmt0(r.lw)) + cell(fmt0(r.net), r.net < 0 ? 'neg' : '') + '</tr>');
     $('dFlowBody').innerHTML = rows.join('');
 
     const pb = [
-      ['龍鳳出貨價' + (s.basis==='excl' ? '（換算未稅）' : ''), r.base, 1, null],
-      ['龍鳳製造成本', -s.cost, -s.cost/r.base, null],
-      ['龍鳳毛利（扣權利金前）', r.gmPer, r.gmPer/r.base, 1],
-      ['<span class="pill lf">付阿爾法</span> 權利金 ' + s.rate + '%', -r.royaltyPer, -r.royaltyPer/r.base, -r.royaltyPer/r.gmPer],
-      ['龍鳳毛利（扣權利金後）', r.gmPer - r.royaltyPer, (r.gmPer - r.royaltyPer)/r.base, (r.gmPer - r.royaltyPer)/r.gmPer],
-      ['<span class="pill lw">付撈王</span> 阿爾法權利金中分出', -r.lwPer, -r.lwPer/r.base, null],
-      ['<span class="pill alpha">阿爾法淨留</span>', r.royaltyPer - r.lwPer, (r.royaltyPer - r.lwPer)/r.base, null],
+      ['建議售價，含稅', s.retail, null],
+      ['龍鳳出廠價，含稅', s.price, null],
+      ['出廠價，未稅，固定基準', r.base, null],
+      ['<span class="pill lf">龍鳳付阿爾法</span> 授權金 ' + s.rate + '%', r.royaltyPer, 1],
+      ['<span class="pill lw">付撈王</span> 授權金的 ' + s.lwShare + '%', -r.lwPer, r.royaltyPer > 0 ? -r.lwPer/r.royaltyPer : null],
+      ['<span class="pill alpha">阿爾法淨留</span>', r.royaltyPer - r.lwPer, r.royaltyPer > 0 ? (r.royaltyPer - r.lwPer)/r.royaltyPer : null],
     ];
-    $('dPerBoxBody').innerHTML = pb.map(([l,v,a,b]) => '<tr><td>' + l + '</td>' + cell(fmt2(v), v < 0 ? 'neg' : '') + cell(r.base > 0 ? pct(a) : '—') + cell(b == null ? '—' : pct(b)) + '</tr>').join('');
+    $('dPerBoxBody').innerHTML = pb.map(([l,v,b]) => '<tr><td>' + l + '</td>' + cell(fmt2(v), v < 0 ? 'neg' : '') + cell(b == null ? '—' : pct(b)) + '</tr>').join('');
 
-    const qtys = [10000, 15000, 20000, 30000, 40000, 60000];
+    const qtys = [5000, 8000, 10000, 15000, 20000, 30000, 40000];
     if (!qtys.includes(s.sold)) { qtys.push(s.sold); qtys.sort((a,b)=>a-b); }
     $('dSensQty').innerHTML = qtys.map(n => { const x = compute(s, n); const cur = n === s.sold;
       return '<tr' + (cur ? ' style="background:var(--surface-2)"' : '') + '>' + cell(boxes(n)) + cell(fmt0(x.royalty)) + cell(fmt0(x.lw)) + cell(fmt0(x.net), x.net<0?'neg':'') + '</tr>'; }).join('');
-    const prices = [50, 55, 59, 65, 70];
-    if (!prices.includes(s.price)) { prices.push(s.price); prices.sort((a,b)=>a-b); }
-    $('dSensPrice').innerHTML = prices.map(p => { const x = compute(s, null, p); const cur = p === s.price;
-      return '<tr' + (cur ? ' style="background:var(--surface-2)"' : '') + '>' + cell(fmt0(p)) + cell(fmt0(x.royalty)) + cell(fmt0(x.lw)) + cell(fmt0(x.net), x.net<0?'neg':'') + '</tr>'; }).join('');
 
     const j = window.__jiaozi || { lfIn:1.8, lfOut:0.72, alIn:1.8, alOut:1.5 };
     const cmp = [
@@ -1152,8 +1165,6 @@
     ];
     $('dCompareBody').innerHTML = cmp.map(([l,a,b]) => '<tr><td>' + l + '</td>' + cell(fmt2(a)) + cell(fmt2(b)) + cell(fmt2(a-b), a-b<0?'neg':'') + cell(a>0 ? pct(b/a) : '—') + '</tr>').join('');
 
-    $('dBasisIncl').setAttribute('aria-pressed', s.basis==='incl');
-    $('dBasisExcl').setAttribute('aria-pressed', s.basis==='excl');
     if (typeof renderActuals === 'function') renderActuals(false);
   }
   // ---------- actual sales records ----------
@@ -1205,8 +1216,6 @@
 
   const sync = () => { Object.entries(IDS).forEach(([id,k]) => { $(id).value = s[k]; }); $('dLaunch').value = s.launch || ''; };
   Object.entries(IDS).forEach(([id,k]) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); s[k] = isNaN(v) ? 0 : v; save(); render(); }));
-  $('dBasisIncl').addEventListener('click', () => { s.basis='incl'; save(); render(); });
-  $('dBasisExcl').addEventListener('click', () => { s.basis='excl'; save(); render(); });
   document.querySelectorAll('[data-dsold]').forEach(b => b.addEventListener('click', () => { s.sold = parseFloat(b.dataset.dsold); sync(); save(); render(); }));
   $('dReset').addEventListener('click', () => { s = fresh(); sync(); save(); render(); renderActuals(true); });
   $('dLaunch').addEventListener('input', e => { s.launch = e.target.value; save(); patchActuals(); });
@@ -1224,6 +1233,16 @@
     const el = $('dActualBody').querySelector('tr:last-child input[data-rk="px"]'); if (el) el.focus();
   });
   $('dApplyLatest').addEventListener('click', () => { s.sold = rowCalc(latestReport()).total; sync(); save(); render(); });
+
+  (function buildPay(){
+    const f = d => d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCDate()).padStart(2, '0');
+    const rows = [];
+    for (let k = 0; k < 12; k++) {
+      const y = 2026 + Math.floor((10 + k) / 12), m = (10 + k) % 12;
+      rows.push('<tr><td>' + y + '/' + String(m + 1).padStart(2, '0') + '</td><td class="num">' + f(new Date(Date.UTC(y, m + 1, 10))) + '</td><td class="num">' + f(new Date(Date.UTC(y, m + 2, 5))) + '</td></tr>');
+    }
+    $('dPayBody').innerHTML = rows.join('');
+  })();
 
   // Product switch
   const PKEY = 'lf-royalty-product';
