@@ -151,6 +151,8 @@
   .fm-grid .group-title:first-child{ margin-top:0; }
   table input[type="date"]{ width:124px; }
   .actual-table td, .actual-table th{ white-space:nowrap; }
+  .act-table td, .act-table th{ padding:7px 6px; white-space:nowrap; }
+  .act-table th{ white-space:normal; line-height:1.3; }
   .import-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 14px; border:1px dashed var(--border); border-radius:12px; background:var(--surface-2); }
   .import-bar .btn{ cursor:pointer; }
   .import-bar .btn.busy{ opacity:.6; pointer-events:none; }
@@ -500,6 +502,42 @@
     </div>
   </section>
 
+  <section class="card" id="dActualCard">
+    <h2>實際銷售記錄</h2>
+    <p class="sub">龍鳳每週回報的累計銷量。每次回報新增一列，填入累計包數，權利金與撈王分潤依上方參數自動計算。回報以包計，視同 1 盒。</p>
+    <div class="card-body">
+      <div class="kpi-grid" aria-label="最新回報">
+        <div class="kpi lf"><div class="label">累計銷量，最新回報</div><div class="value num" id="daQty">—</div><div class="delta" id="daQtySub">—</div></div>
+        <div class="kpi lf"><div class="label">龍鳳 → 阿爾法 權利金</div><div class="value num" id="daRoyalty">—</div><div class="delta" id="daRoyaltySub">—</div></div>
+        <div class="kpi lw"><div class="label">阿爾法 → 撈王 分潤</div><div class="value num" id="daLw">—</div><div class="delta">權利金的 25%</div></div>
+        <div class="kpi alpha"><div class="label">阿爾法 淨留</div><div class="value num" id="daNet">—</div><div class="delta" id="daNetSub">—</div></div>
+      </div>
+      <div class="two" style="max-width:none;grid-template-columns:200px 1fr">
+        <div class="field">
+          <label for="dLaunch">全聯上架日</label>
+          <input type="date" id="dLaunch" value="2026-12-04">
+        </div>
+        <div class="field">
+          <label>全聯表現，最新回報</label>
+          <div class="num" id="daPx" style="padding:4px 0;white-space:pre-line;line-height:1.6">—</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="實際銷售記錄" class="act-table">
+          <thead>
+            <tr><th>截至日</th><th>全聯鋪貨店數</th><th>全聯總店數</th><th>全聯銷量</th><th>全聯以外銷量</th><th>阿爾法集團銷量</th><th>累計合計</th><th>較上一筆增加</th><th>權利金</th><th>撈王分潤</th><th>阿爾法淨留</th><th></th></tr>
+          </thead>
+          <tbody id="dActualBody"></tbody>
+        </table>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="dAddReport">＋ 新增回報</button>
+        <button class="btn" type="button" id="dApplyLatest">以最新回報設為上方「實際銷售盒數」</button>
+      </div>
+      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">全聯每店日銷 = 全聯銷量 ÷ 鋪貨店數 ÷ 上架天數，天數從上架日算到截至日，含兩端。龍鳳的回報沒有阿爾法集團通路時留空，視為 0。</p>
+    </div>
+  </section>
+
   <div class="layout">
     <div class="column">
       <section class="card">
@@ -661,6 +699,7 @@
             <li><b>59 元含稅與否。</b>煎餃 MOU 的 90 元寫明含稅，蛋餃的 59 元尚未寫明。預設直接以 59 計；換算未稅後，權利金與撈王分潤各少約 4.8%。</li>
             <li><b>成本 32 元是龍鳳的數字。</b>本頁的龍鳳毛利只用於談判參考，阿爾法的收入不受成本影響。</li>
             <li><b>結算週期。</b>龍鳳與阿爾法之間假設比照煎餃 MOU 月結；阿爾法與撈王之間的結算週期尚未談定。</li>
+            <li><b>實際銷售記錄的口徑。</b>龍鳳回報的是累計包數，全聯以外通路的起算日信中沒寫。回報沒有列阿爾法集團通路，先視為 0。權利金按龍鳳出貨價乘銷量算，與回報是否為出貨或終端銷售無關，需向龍鳳確認回報口徑。</li>
           </ul>
         </div>
       </section>
@@ -1035,11 +1074,13 @@
 <script>
 (function(){
   const $ = id => document.getElementById(id);
-  const D = { target:20000, sold:20000, price:59, cost:32, vat:5, basis:'incl', rate:5, lwShare:25 };
+  const D = { target:20000, sold:20000, price:59, cost:32, vat:5, basis:'incl', rate:5, lwShare:25, launch:'2026-12-04' };
+  const defaultReports = () => [{ date:'2026-12-06', stores:1001, total:1305, px:771, other:4375, alpha:null }];
+  const fresh = () => Object.assign({}, D, { reports: defaultReports() });
   const IDS = { dTarget:'target', dSold:'sold', dPrice:'price', dCost:'cost', dVat:'vat', dRate:'rate', dLwShare:'lwShare' };
   const KEY = 'danjiao-royalty-v3';
-  let s = Object.assign({}, D);
-  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') s = Object.assign({}, D, v); } catch(e){}
+  let s = fresh();
+  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v === 'object') { s = Object.assign(fresh(), v); if (!Array.isArray(s.reports) || !s.reports.length) s.reports = defaultReports(); } } catch(e){}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
   const fmt0 = n => 'NT$ ' + (Math.round(n) || 0).toLocaleString('zh-TW');
   const fmt2 = n => 'NT$ ' + n.toLocaleString('zh-TW', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -1113,15 +1154,76 @@
 
     $('dBasisIncl').setAttribute('aria-pressed', s.basis==='incl');
     $('dBasisExcl').setAttribute('aria-pressed', s.basis==='excl');
+    if (typeof renderActuals === 'function') renderActuals(false);
   }
-  window.__renderDanjiao = render;
+  // ---------- actual sales records ----------
+  const DAYMS = 86400000;
+  const toDay = str => { const t = Date.parse((str || '') + 'T00:00:00Z'); return isNaN(t) ? null : t; };
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const nz = v => (v == null || v === '' || isNaN(+v)) ? 0 : +v;
+  const intf = n => Math.round(n).toLocaleString('zh-TW');
+  const rowCalc = rw => { const total = nz(rw.px) + nz(rw.other) + nz(rw.alpha); const c = compute(s, total); return { total, royalty:c.royalty, lw:c.lw, net:c.net }; };
+  function latestReport(){ let best = null; s.reports.forEach(r => { if (toDay(r.date) != null && (!best || toDay(r.date) >= toDay(best.date))) best = r; }); return best || s.reports[s.reports.length - 1]; }
+  function buildActualRows(){
+    const field = (i, key, val, w, step) => '<td class="num"><input type="number" min="0" step="' + (step || 1) + '" data-ri="' + i + '" data-rk="' + key + '" value="' + (val == null ? '' : val) + '" style="width:' + (w || 66) + 'px" aria-label="' + key + '"></td>';
+    $('dActualBody').innerHTML = s.reports.map((r, i) =>
+      '<tr><td><input type="date" data-ri="' + i + '" data-rk="date" value="' + (r.date || '') + '" aria-label="截至日"></td>' +
+      field(i, 'stores', r.stores) + field(i, 'total', r.total) + field(i, 'px', r.px) + field(i, 'other', r.other) +
+      '<td class="num"><input type="number" min="0" step="1" data-ri="' + i + '" data-rk="alpha" value="' + (r.alpha == null ? '' : r.alpha) + '" placeholder="未提供" style="width:74px" aria-label="阿爾法集團銷量"></td>' +
+      '<td class="num" data-c="total"></td><td class="num" data-c="inc"></td><td class="num" data-c="roy"></td><td class="num" data-c="lw"></td><td class="num" data-c="net"></td>' +
+      '<td><button type="button" class="icon-btn" data-rdel="' + i + '" aria-label="移除此筆回報" title="移除">✕</button></td></tr>').join('');
+  }
+  function patchActuals(){
+    const rows = [...$('dActualBody').querySelectorAll('tr')];
+    s.reports.forEach((r, i) => {
+      const tr = rows[i]; if (!tr) return; const c = rowCalc(r);
+      const prev = i > 0 ? rowCalc(s.reports[i - 1]).total : null;
+      tr.querySelector('[data-c="total"]').textContent = intf(c.total);
+      tr.querySelector('[data-c="inc"]').textContent = prev == null ? '—' : (c.total - prev >= 0 ? '+' : '−') + intf(Math.abs(c.total - prev));
+      tr.querySelector('[data-c="roy"]').textContent = fmt0(c.royalty);
+      tr.querySelector('[data-c="lw"]').textContent = fmt0(c.lw);
+      tr.querySelector('[data-c="net"]').textContent = fmt0(c.net);
+    });
+    const L = latestReport(), c = rowCalc(L);
+    $('daQty').textContent = intf(c.total) + ' 盒';
+    $('daQtySub').textContent = '截至 ' + (L.date || '—') + '，達成目標 ' + (s.target > 0 ? pct(c.total / s.target) : '—') + '，目標 ' + intf(s.target) + ' 盒';
+    $('daRoyalty').textContent = fmt0(c.royalty);
+    $('daRoyaltySub').textContent = fmt2(compute(s, 1).royaltyPer) + ' /盒 × ' + intf(c.total) + ' 盒';
+    $('daLw').textContent = fmt0(c.lw);
+    $('daNet').textContent = fmt0(c.net);
+    $('daNet').classList.toggle('neg', c.net < 0);
+    $('daNetSub').textContent = '佔權利金 ' + (c.royalty > 0 ? pct(c.net / c.royalty) : '—');
+    const d0 = toDay(s.launch), d1 = toDay(L.date), days = (d0 != null && d1 != null) ? Math.round((d1 - d0) / DAYMS) + 1 : 0;
+    const stores = nz(L.stores), tot = nz(L.total);
+    const bits = [];
+    if (tot > 0) bits.push('鋪貨率 ' + pct(stores / tot) + '，' + intf(stores) + ' 店 ／ ' + intf(tot) + ' 店');
+    if (stores > 0 && days > 0) bits.push('每店日銷 ' + (nz(L.px) / stores / days).toFixed(2) + ' 包，上架 ' + days + ' 天');
+    $('daPx').textContent = bits.join('\n') || '—';
+  }
+  function renderActuals(force){ const tb = $('dActualBody'); if (force || tb.children.length !== s.reports.length) buildActualRows(); patchActuals(); }
+  window.__renderDanjiao = function(){ render(); };
 
-  const sync = () => Object.entries(IDS).forEach(([id,k]) => { $(id).value = s[k]; });
+  const sync = () => { Object.entries(IDS).forEach(([id,k]) => { $(id).value = s[k]; }); $('dLaunch').value = s.launch || ''; };
   Object.entries(IDS).forEach(([id,k]) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); s[k] = isNaN(v) ? 0 : v; save(); render(); }));
   $('dBasisIncl').addEventListener('click', () => { s.basis='incl'; save(); render(); });
   $('dBasisExcl').addEventListener('click', () => { s.basis='excl'; save(); render(); });
   document.querySelectorAll('[data-dsold]').forEach(b => b.addEventListener('click', () => { s.sold = parseFloat(b.dataset.dsold); sync(); save(); render(); }));
-  $('dReset').addEventListener('click', () => { s = Object.assign({}, D); sync(); save(); render(); });
+  $('dReset').addEventListener('click', () => { s = fresh(); sync(); save(); render(); renderActuals(true); });
+  $('dLaunch').addEventListener('input', e => { s.launch = e.target.value; save(); patchActuals(); });
+  $('dActualBody').addEventListener('input', e => {
+    const t = e.target, i = t.dataset.ri, k = t.dataset.rk; if (i == null) return;
+    const r = s.reports[+i]; if (!r) return;
+    if (k === 'date') r.date = t.value; else r[k] = t.value === '' ? null : (isNaN(parseFloat(t.value)) ? null : parseFloat(t.value));
+    save(); patchActuals();
+  });
+  $('dActualBody').addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b || s.reports.length <= 1) return; s.reports.splice(+b.dataset.rdel, 1); save(); renderActuals(true); });
+  $('dAddReport').addEventListener('click', () => {
+    const last = latestReport(); const d = toDay(last.date);
+    s.reports.push({ date: d == null ? '' : iso(d + 7 * DAYMS), stores:last.stores, total:last.total, px:last.px, other:last.other, alpha:last.alpha });
+    save(); renderActuals(true);
+    const el = $('dActualBody').querySelector('tr:last-child input[data-rk="px"]'); if (el) el.focus();
+  });
+  $('dApplyLatest').addEventListener('click', () => { s.sold = rowCalc(latestReport()).total; sync(); save(); render(); });
 
   // Product switch
   const PKEY = 'lf-royalty-product';
