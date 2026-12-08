@@ -11,6 +11,7 @@
     --nn:#7A4BB5; --nn-soft:#ECE3F7; --nn-ink:#3F2466;
     --lw:#B5730A; --lw-soft:#F6E8D2; --lw-ink:#6B4507;
     --fm:#1D6FA8; --fm-soft:#DDEBF6; --fm-ink:#0F4467;
+    --s1:#257de0; --s2:#f47230; --s3:#00b894;
     --good:#2F9E44; --bad:#C4362F;
     --shadow:0 1px 2px rgba(38,34,29,.06), 0 6px 20px rgba(38,34,29,.06);
     --font-ui:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei","Segoe UI",Helvetica,Arial,sans-serif;
@@ -25,6 +26,7 @@
       --nn:#A47BE0; --nn-soft:#2E2340; --nn-ink:#DCCBF5;
       --lw:#C98A2E; --lw-soft:#3A2D16; --lw-ink:#F0D19C;
       --fm:#4E9FD4; --fm-soft:#172C3C; --fm-ink:#BEDCF1;
+      --s1:#338ced; --s2:#e76624; --s3:#00a888;
       --good:#4CAF6B; --bad:#E2665F;
       --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.35);
     }
@@ -37,6 +39,7 @@
     --nn:#A47BE0; --nn-soft:#2E2340; --nn-ink:#DCCBF5;
     --lw:#C98A2E; --lw-soft:#3A2D16; --lw-ink:#F0D19C;
     --fm:#4E9FD4; --fm-soft:#172C3C; --fm-ink:#BEDCF1;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888;
     --good:#4CAF6B; --bad:#E2665F;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.35);
   }
@@ -153,6 +156,23 @@
   .actual-table td, .actual-table th{ white-space:nowrap; }
   .act-table td, .act-table th{ padding:7px 6px; white-space:nowrap; }
   .act-table th{ white-space:normal; line-height:1.3; }
+  .vz-wrap{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:18px 22px; }
+  .vz-fig{ margin:0; display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .vz-fig figcaption{ font-size:13px; font-weight:700; color:var(--ink); }
+  .vz-fig figcaption .sub{ display:block; font-weight:400; font-size:12px; color:var(--ink-faint); }
+  .vz{ position:relative; width:100%; min-height:240px; }
+  .vz svg{ display:block; overflow:visible; }
+  .vz-grid{ stroke:var(--border); stroke-width:1; }
+  .vz-base{ stroke:var(--ink-faint); stroke-width:1; }
+  .vz-tick, .vz-cat{ fill:var(--ink-muted); font-size:11.5px; font-variant-numeric:tabular-nums; font-family:var(--font-ui); }
+  .vz-total{ fill:var(--ink); font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; font-family:var(--font-ui); }
+  .vz-s1{ fill:var(--s1); } .vz-s2{ fill:var(--s2); } .vz-s3{ fill:var(--s3); }
+  .vz [data-tip]{ cursor:default; }
+  .vz [data-tip]:hover, .vz [data-tip]:focus{ opacity:.85; outline:none; }
+  .vz-legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--ink-muted); }
+  .vz-legend span{ display:inline-flex; align-items:center; gap:6px; }
+  .vz-legend i{ width:10px; height:10px; border-radius:2px; display:inline-block; }
+  .vz-tip{ position:absolute; pointer-events:none; background:var(--surface); color:var(--ink); border:1px solid var(--border); box-shadow:var(--shadow); border-radius:8px; padding:6px 10px; font-size:12.5px; line-height:1.5; white-space:nowrap; z-index:5; }
   .import-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 14px; border:1px dashed var(--border); border-radius:12px; background:var(--surface-2); }
   .import-bar .btn{ cursor:pointer; }
   .import-bar .btn.busy{ opacity:.6; pointer-events:none; }
@@ -235,6 +255,37 @@
       <div class="label">肖像權授權金（代收代付）</div>
       <div class="value num" id="kPortrait">—</div>
       <div class="delta">龍鳳付阿爾法，阿爾法轉付娘娘，阿爾法淨額 0</div>
+    </div>
+  </section>
+
+  <section class="card" id="jActualCard">
+    <h2>實際銷售記錄與統計圖</h2>
+    <p class="sub">龍鳳每週回報的累計包數。新增一筆回報，統計圖與權利金一起更新。權利金與娘娘分潤依下方假設設定的出廠價與比率計算。</p>
+    <div class="card-body">
+      <div class="kpi-grid" aria-label="最新回報">
+        <div class="kpi lf"><div class="label">累計銷售，最新回報</div><div class="value num" id="jaQty">—</div><div class="delta" id="jaQtySub">—</div></div>
+        <div class="kpi lf"><div class="label">龍鳳 → 阿爾法 權利金</div><div class="value num" id="jaRoy">—</div><div class="delta" id="jaRoySub">—</div></div>
+        <div class="kpi nn"><div class="label">阿爾法 → 娘娘 分潤</div><div class="value num" id="jaNn">—</div><div class="delta" id="jaNnSub">—</div></div>
+        <div class="kpi"><div class="label">近三週平均每週增加</div><div class="value num" id="jaPace">—</div><div class="delta" id="jaPaceSub">—</div></div>
+      </div>
+      <div class="vz-legend" aria-hidden="true"><span><i style="background:var(--s1)"></i>全聯</span><span><i style="background:var(--s2)"></i>全聯以外</span><span><i style="background:var(--s3)"></i>阿爾法集團</span></div>
+      <div class="vz-wrap">
+        <figure class="vz-fig"><figcaption>累計銷售包數，依通路<span class="sub">每次回報的截至日</span></figcaption><div class="vz" id="jaChartCum"></div></figure>
+        <figure class="vz-fig"><figcaption>每週新增包數，依通路<span class="sub">優先採用回報上的「較上週」，沒有時以前後兩筆相減</span></figcaption><div class="vz" id="jaChartWk"></div></figure>
+      </div>
+      <div class="table-wrap">
+        <table aria-label="煎餃實際銷售記錄" class="act-table">
+          <thead>
+            <tr><th>截至日</th><th>全聯鋪貨店數</th><th>全聯總店數</th><th>全聯累計</th><th>全聯較上週</th><th>全聯以外累計</th><th>全聯以外較上週</th><th>阿爾法集團累計</th><th>累計合計</th><th>權利金</th><th>娘娘分潤</th><th>阿爾法淨留</th><th></th></tr>
+          </thead>
+          <tbody id="jActualBody"></tbody>
+        </table>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="jAddReport">＋ 新增回報</button>
+        <button class="btn" type="button" id="jApplyLatest">以最新回報帶入下方銷售情境</button>
+      </div>
+      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">阿爾法集團的包數是龍鳳出給阿爾法的量。附約規定阿爾法自售每包付娘娘 1.5 元，應以阿爾法實際賣出的量計，表上這部分是上限。「較上週」欄填龍鳳回報上的數字，留空則以前後兩筆相減。</p>
     </div>
   </section>
 
@@ -957,7 +1008,13 @@
   const STORE_KEY = 'taichill-royalty-v1';
   let state = Object.assign({}, DEFAULTS);
 
+  const defaultJReports = () => [
+    { date:'2026-11-22', stores:826, total:1306, px:1913, pxInc:194, other:2016, otherInc:216, alpha:996 },
+    { date:'2026-11-29', stores:824, total:1308, px:2154, pxInc:241, other:2028, otherInc:12, alpha:996 },
+    { date:'2026-12-06', stores:817, total:1305, px:2359, pxInc:205, other:2316, otherInc:288, alpha:996 },
+  ];
   try { const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (saved && typeof saved === 'object') state = Object.assign({}, DEFAULTS, saved); } catch(e){}
+  if (!Array.isArray(state.reports) || !state.reports.length) state.reports = defaultJReports();
 
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
 
@@ -1049,7 +1106,112 @@
     $('basisExcl').setAttribute('aria-pressed', s.basis==='excl');
     $('scopeAll').setAttribute('aria-pressed', s.scope==='all');
     $('scopeLf').setAttribute('aria-pressed', s.scope==='lf');
+    renderJActual(false);
   }
+
+
+  // ---------- actual sales records & charts ----------
+  const JDAY = 86400000;
+  const jDay = str => { const t = Date.parse((str || '') + 'T00:00:00Z'); return isNaN(t) ? null : t; };
+  const jIso = t => new Date(t).toISOString().slice(0, 10);
+  const jn = v => (v == null || v === '' || isNaN(+v)) ? 0 : +v;
+  const jint = n => Math.round(n).toLocaleString('zh-TW');
+  const jMD = str => { const t = jDay(str); if (t == null) return '—'; const d = new Date(t); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); };
+  const jSorted = () => state.reports.map((r, i) => ({ r, i })).filter(x => jDay(x.r.date) != null).sort((a, b) => jDay(a.r.date) - jDay(b.r.date));
+  function jCalc(r){
+    const c = compute(state, 0);
+    const lf = jn(r.px) + jn(r.other), al = jn(r.alpha), total = lf + al;
+    const royalty = c.royaltyPerPack * (state.scope === 'all' ? total : lf);
+    const nnLf = c.nnLfPerPack * lf, nnAl = state.nnPerPack * al, nn = nnLf + nnAl;
+    return { lf, al, total, royalty, nnLf, nnAl, nn, net: royalty - nn, per: c.royaltyPerPack };
+  }
+  function jWeekly(){
+    const srt = jSorted();
+    return srt.map((x, k) => {
+      const prev = k > 0 ? srt[k - 1].r : null, r = x.r;
+      const inc = (rep, cur, pv) => (rep != null && rep !== '' && !isNaN(+rep)) ? +rep : (pv == null ? null : jn(cur) - jn(pv));
+      return { date: r.date, px: inc(r.pxInc, r.px, prev && prev.px), other: inc(r.otherInc, r.other, prev && prev.other), alpha: prev ? jn(r.alpha) - jn(prev.alpha) : null };
+    }).filter(w => w.px != null || w.other != null);
+  }
+  function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1)))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+  function drawStack(hostId, cats, vals, names, label){
+    const host = $(hostId); if (!host) return; const W = host.clientWidth; if (!W) return;
+    const H = 240, m = { t: 22, r: 8, b: 26, l: 48 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    if (!cats.length) { host.innerHTML = '<p class="hint" style="margin:0">尚無資料</p>'; return; }
+    const totals = vals.map(v => v.reduce((a, b) => a + Math.max(0, b || 0), 0));
+    const step = niceStep(Math.max(1, ...totals) / 4), top = Math.ceil(Math.max(1, ...totals) / step) * step;
+    const y = v => m.t + ih - v / top * ih;
+    const band = iw / cats.length, bw = Math.min(56, band * 0.56);
+    let g = '';
+    for (let t = 0; t <= top + 1e-9; t += step) { const yy = y(t).toFixed(1); g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yy + '" y2="' + yy + '" class="' + (t === 0 ? 'vz-base' : 'vz-grid') + '"/><text x="' + (m.l - 8) + '" y="' + yy + '" class="vz-tick" text-anchor="end" dominant-baseline="middle">' + jint(t) + '</text>'; }
+    cats.forEach((c, i) => {
+      const x0 = m.l + band * i + (band - bw) / 2; let acc = 0;
+      const segs = vals[i].map((v, k) => ({ k, v: Math.max(0, v || 0) })).filter(s => s.v > 0);
+      segs.forEach((s, idx) => {
+        const yb = y(acc) - (idx > 0 ? 2 : 0), yt = y(acc + s.v); acc += s.v;
+        const hgt = Math.max(0, yb - yt); if (hgt <= 0) return;
+        const tip = c + '　' + names[s.k] + ' ' + jint(s.v) + ' 包｜合計 ' + jint(totals[i]) + ' 包';
+        const attrs = ' class="vz-s' + (s.k + 1) + '" data-tip="' + tip + '" tabindex="0" aria-label="' + tip + '"';
+        if (idx === segs.length - 1) { const rr = Math.min(4, hgt, bw / 2);
+          g += '<path' + attrs + ' d="M' + x0 + ',' + yb + 'V' + (yt + rr) + 'Q' + x0 + ',' + yt + ' ' + (x0 + rr) + ',' + yt + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + rr) + 'V' + yb + 'Z"/>';
+        } else g += '<rect' + attrs + ' x="' + x0 + '" y="' + yt + '" width="' + bw + '" height="' + hgt + '"/>';
+      });
+      g += '<text x="' + (x0 + bw / 2) + '" y="' + (y(totals[i]) - 6) + '" class="vz-total" text-anchor="middle">' + jint(totals[i]) + '</text>';
+      g += '<text x="' + (x0 + bw / 2) + '" y="' + (H - 8) + '" class="vz-cat" text-anchor="middle">' + c + '</text>';
+    });
+    host.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="' + label + '">' + g + '</svg><div class="vz-tip" hidden></div>';
+  }
+  function bindTips(hostId){
+    const host = $(hostId); if (!host || host.dataset.tipBound) return; host.dataset.tipBound = '1';
+    const show = (el, cx, cy) => { const tip = host.querySelector('.vz-tip'); if (!tip) return; tip.textContent = el.getAttribute('data-tip'); tip.hidden = false;
+      const hb = host.getBoundingClientRect(); let x = cx - hb.left + 12, yy = cy - hb.top - 34; x = Math.min(x, hb.width - tip.offsetWidth - 4); tip.style.left = Math.max(0, x) + 'px'; tip.style.top = Math.max(0, yy) + 'px'; };
+    host.addEventListener('mousemove', e => { const el = e.target.closest('[data-tip]'); const tip = host.querySelector('.vz-tip'); if (!el) { if (tip) tip.hidden = true; return; } show(el, e.clientX, e.clientY); });
+    host.addEventListener('mouseleave', () => { const tip = host.querySelector('.vz-tip'); if (tip) tip.hidden = true; });
+    host.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (!el) return; const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top); });
+    host.addEventListener('focusout', () => { const tip = host.querySelector('.vz-tip'); if (tip) tip.hidden = true; });
+  }
+  const JNAMES = ['全聯', '全聯以外', '阿爾法集團'];
+  function drawJCharts(){
+    const srt = jSorted();
+    drawStack('jaChartCum', srt.map(x => jMD(x.r.date)), srt.map(x => [jn(x.r.px), jn(x.r.other), jn(x.r.alpha)]), JNAMES, '累計銷售包數，依通路');
+    const wk = jWeekly();
+    drawStack('jaChartWk', wk.map(w => '至 ' + jMD(w.date)), wk.map(w => [w.px || 0, w.other || 0, w.alpha || 0]), JNAMES, '每週新增包數，依通路');
+    bindTips('jaChartCum'); bindTips('jaChartWk');
+  }
+  function buildJRows(){
+    const f = (i, k, v, w) => '<td class="num"><input type="number" step="1" data-ji="' + i + '" data-jk="' + k + '" value="' + (v == null ? '' : v) + '" style="width:' + (w || 64) + 'px" aria-label="' + k + '"></td>';
+    $('jActualBody').innerHTML = state.reports.map((r, i) =>
+      '<tr><td><input type="date" data-ji="' + i + '" data-jk="date" value="' + (r.date || '') + '" aria-label="截至日"></td>' +
+      f(i, 'stores', r.stores) + f(i, 'total', r.total) + f(i, 'px', r.px) + f(i, 'pxInc', r.pxInc, 56) + f(i, 'other', r.other) + f(i, 'otherInc', r.otherInc, 56) + f(i, 'alpha', r.alpha) +
+      '<td class="num" data-c="total"></td><td class="num" data-c="roy"></td><td class="num" data-c="nn"></td><td class="num" data-c="net"></td>' +
+      '<td><button type="button" class="icon-btn" data-jdel="' + i + '" aria-label="移除此筆回報" title="移除">✕</button></td></tr>').join('');
+  }
+  function patchJ(){
+    const rows = [...$('jActualBody').querySelectorAll('tr')];
+    state.reports.forEach((r, i) => { const tr = rows[i]; if (!tr) return; const c = jCalc(r);
+      tr.querySelector('[data-c="total"]').textContent = jint(c.total);
+      tr.querySelector('[data-c="roy"]').textContent = fmt0(c.royalty);
+      tr.querySelector('[data-c="nn"]').textContent = fmt0(c.nn);
+      tr.querySelector('[data-c="net"]').textContent = fmt0(c.net); });
+    const srt = jSorted(); if (!srt.length) return;
+    const L = srt[srt.length - 1].r, c = jCalc(L);
+    $('jaQty').textContent = jint(c.total) + ' 包';
+    $('jaQtySub').textContent = '截至 ' + L.date + '，首批 ' + jint(state.ordered) + ' 包的 ' + (state.ordered > 0 ? pct(c.total / state.ordered) : '—');
+    $('jaRoy').textContent = fmt0(c.royalty);
+    $('jaRoySub').textContent = fmt2(c.per) + ' /包 × ' + jint(state.scope === 'all' ? c.total : c.lf) + ' 包' + (state.scope === 'all' ? '' : '，僅龍鳳通路');
+    $('jaNn').textContent = fmt0(c.nn);
+    $('jaNnSub').textContent = '龍鳳通路 ' + fmt0(c.nnLf) + ' ＋ 阿爾法通路上限 ' + fmt0(c.nnAl);
+    const wk = jWeekly().slice(-3).map(w => (w.px || 0) + (w.other || 0) + (w.alpha || 0));
+    if (wk.length) {
+      const avg = wk.reduce((a, b) => a + b, 0) / wk.length;
+      const days = Math.max(0, Math.round((jDay('2027-08-31') - jDay(L.date)) / JDAY));
+      const proj = c.total + avg / 7 * days, left = state.ordered - proj;
+      $('jaPace').textContent = jint(avg) + ' 包';
+      $('jaPaceSub').textContent = '照此速度到 2027/08/31 約累計 ' + jint(proj) + ' 包' + (left > 0 ? '，首批約剩 ' + jint(left) + ' 包' : '，首批可售完');
+    } else { $('jaPace').textContent = '—'; $('jaPaceSub').textContent = '至少需要一筆「較上週」數字'; }
+    drawJCharts();
+  }
+  function renderJActual(force){ const tb = $('jActualBody'); if (!tb) return; if (force || tb.children.length !== state.reports.length) buildJRows(); patchJ(); }
 
   function syncInputs(){ NUM_IDS.forEach(id => { $(id).value = state[id]; }); }
 
@@ -1063,7 +1225,22 @@
   $('scopeAll').addEventListener('click', () => { state.scope='all'; save(); render(); });
   $('scopeLf').addEventListener('click', () => { state.scope='lf'; save(); render(); });
   document.querySelectorAll('[data-sold]').forEach(b => b.addEventListener('click', () => { state.sold = parseFloat(b.dataset.sold); syncInputs(); save(); render(); }));
-  $('resetBtn').addEventListener('click', () => { state = Object.assign({}, DEFAULTS); syncInputs(); save(); render(); });
+  $('resetBtn').addEventListener('click', () => { state = Object.assign({}, DEFAULTS, { reports: state.reports }); syncInputs(); save(); render(); });
+
+  $('jActualBody').addEventListener('input', e => {
+    const t = e.target, i = t.dataset.ji, k = t.dataset.jk; if (i == null) return; const r = state.reports[+i]; if (!r) return;
+    if (k === 'date') r.date = t.value; else r[k] = t.value === '' ? null : (isNaN(parseFloat(t.value)) ? null : parseFloat(t.value));
+    save(); patchJ();
+  });
+  $('jActualBody').addEventListener('click', e => { const b = e.target.closest('[data-jdel]'); if (!b || state.reports.length <= 1) return; state.reports.splice(+b.dataset.jdel, 1); save(); renderJActual(true); });
+  $('jAddReport').addEventListener('click', () => {
+    const srt = jSorted(), last = srt.length ? srt[srt.length - 1].r : state.reports[state.reports.length - 1], d = jDay(last.date);
+    state.reports.push({ date: d == null ? '' : jIso(d + 7 * JDAY), stores: last.stores, total: last.total, px: last.px, pxInc: null, other: last.other, otherInc: null, alpha: last.alpha });
+    save(); renderJActual(true);
+    const el = $('jActualBody').querySelector('tr:last-child input[data-jk="px"]'); if (el) el.focus();
+  });
+  $('jApplyLatest').addEventListener('click', () => { const srt = jSorted(); if (!srt.length) return; const c = jCalc(srt[srt.length - 1].r); state.sold = c.total; state.lfShare = c.total > 0 ? Math.round(c.lf / c.total * 1000) / 10 : 0; syncInputs(); save(); render(); });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => drawJCharts()); ['jaChartCum', 'jaChartWk'].forEach(id => ro.observe($(id))); }
 
   // Theme toggle
   const root = document.documentElement;
