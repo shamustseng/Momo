@@ -270,8 +270,8 @@
       </div>
       <div class="vz-legend" aria-hidden="true"><span><i style="background:var(--s1)"></i>全聯</span><span><i style="background:var(--s2)"></i>全聯以外</span><span><i style="background:var(--s3)"></i>阿爾法集團</span></div>
       <div class="vz-wrap">
-        <figure class="vz-fig"><figcaption>累計銷售包數，依通路<span class="sub">每次回報的截至日</span></figcaption><div class="vz" id="jaChartCum"></div></figure>
-        <figure class="vz-fig"><figcaption>每週新增包數，依通路<span class="sub">優先採用回報上的「較上週」，沒有時以前後兩筆相減</span></figcaption><div class="vz" id="jaChartWk"></div></figure>
+        <figure class="vz-fig"><figcaption>累計銷售包數，依通路<span class="sub">每次回報的截至日；9/30 取自龍鳳 9 月權利金彙整</span></figcaption><div class="vz" id="jaChartCum"></div></figure>
+        <figure class="vz-fig"><figcaption>每期新增包數，依通路<span class="sub">與上一筆回報的差，優先採用回報上的「較上週」</span></figcaption><div class="vz" id="jaChartWk"></div></figure>
       </div>
       <div class="table-wrap">
         <table aria-label="煎餃實際銷售記錄" class="act-table">
@@ -286,6 +286,7 @@
         <button class="btn" type="button" id="jApplyLatest">以最新回報帶入下方銷售情境</button>
       </div>
       <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">阿爾法集團的包數是龍鳳出給阿爾法的量。附約規定阿爾法自售每包付娘娘 1.5 元，應以阿爾法實際賣出的量計，表上這部分是上限。「較上週」欄填龍鳳回報上的數字，留空則以前後兩筆相減。</p>
+      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">資料來源：龍鳳 Daniel 每週銷售數據郵件（10/4 起）與 9 月、10 月權利金彙整。10/26 以前的週報只回報全聯；全聯以外通路 10 月合計 1,080 包（經銷商享利 180、展福 120、鋒岱 720、聯倉 60）在 10/31 才首次回報，所以那一期新增量偏高。阿爾法集團 996 包是 9 月出給希塔食品的量。龍鳳彙整的權利金以未稅出廠價計，每包 1.71 元：9 月 NT$2,253.78（全聯 322 包＋希塔食品 996 包），10 月 NT$3,608.10（全聯 1,030 包＋經銷商 1,080 包）。</p>
     </div>
   </section>
 
@@ -1009,12 +1010,26 @@
   let state = Object.assign({}, DEFAULTS);
 
   const defaultJReports = () => [
+    { date:'2026-09-30', stores:null, total:null, px:322, pxInc:null, other:0, otherInc:null, alpha:996 },
+    { date:'2026-10-04', stores:811, total:1302, px:451, pxInc:null, other:null, otherInc:null, alpha:996 },
+    { date:'2026-10-11', stores:826, total:1305, px:674, pxInc:null, other:null, otherInc:null, alpha:996 },
+    { date:'2026-10-18', stores:842, total:1305, px:862, pxInc:188, other:null, otherInc:null, alpha:996 },
+    { date:'2026-10-26', stores:832, total:1305, px:1232, pxInc:370, other:null, otherInc:null, alpha:996 },
+    { date:'2026-10-31', stores:828, total:1305, px:1352, pxInc:120, other:1080, otherInc:null, alpha:996 },
+    { date:'2026-11-08', stores:815, total:1305, px:1561, pxInc:209, other:1776, otherInc:null, alpha:996 },
+    { date:'2026-11-15', stores:831, total:1306, px:1719, pxInc:158, other:1800, otherInc:null, alpha:996 },
     { date:'2026-11-22', stores:826, total:1306, px:1913, pxInc:194, other:2016, otherInc:216, alpha:996 },
     { date:'2026-11-29', stores:824, total:1308, px:2154, pxInc:241, other:2028, otherInc:12, alpha:996 },
     { date:'2026-12-06', stores:817, total:1305, px:2359, pxInc:205, other:2316, otherInc:288, alpha:996 },
   ];
   try { const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (saved && typeof saved === 'object') state = Object.assign({}, DEFAULTS, saved); } catch(e){}
   if (!Array.isArray(state.reports) || !state.reports.length) state.reports = defaultJReports();
+  if (state.jSeed !== 2) {
+    const have = new Set(state.reports.map(r => r.date));
+    defaultJReports().forEach(r => { if (!have.has(r.date)) state.reports.push(r); });
+    state.reports.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    state.jSeed = 2;
+  }
 
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
 
@@ -1127,14 +1142,22 @@
   }
   function jWeekly(){
     const srt = jSorted();
-    return srt.map((x, k) => {
-      const prev = k > 0 ? srt[k - 1].r : null, r = x.r;
-      const inc = (rep, cur, pv) => (rep != null && rep !== '' && !isNaN(+rep)) ? +rep : (pv == null ? null : jn(cur) - jn(pv));
-      return { date: r.date, px: inc(r.pxInc, r.px, prev && prev.px), other: inc(r.otherInc, r.other, prev && prev.other), alpha: prev ? jn(r.alpha) - jn(prev.alpha) : null };
+    const has = v => v != null && v !== '' && !isNaN(+v);
+    return srt.slice(1).map((x, j) => {
+      const k = j + 1, r = x.r, out = { date: r.date, note: {} };
+      [['px', 'pxInc'], ['other', 'otherInc'], ['alpha', null]].forEach(([key, incKey]) => {
+        if (incKey && has(r[incKey])) { out[key] = +r[incKey]; return; }
+        if (!has(r[key])) { out[key] = null; return; }
+        let b = k - 1; while (b >= 0 && !has(srt[b].r[key])) b--;
+        if (b < 0) { out[key] = null; return; }
+        out[key] = +r[key] - +srt[b].r[key];
+        if (b < k - 1) out.note[key] = '（含 ' + jMD(srt[b].r.date) + ' 之後未分週回報的量）';
+      });
+      return out;
     }).filter(w => w.px != null || w.other != null);
   }
   function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1)))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-  function drawStack(hostId, cats, vals, names, label){
+  function drawStack(hostId, cats, vals, names, label, notes){
     const host = $(hostId); if (!host) return; const W = host.clientWidth; if (!W) return;
     const H = 240, m = { t: 22, r: 8, b: 26, l: 48 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
     if (!cats.length) { host.innerHTML = '<p class="hint" style="margin:0">尚無資料</p>'; return; }
@@ -1142,6 +1165,7 @@
     const step = niceStep(Math.max(1, ...totals) / 4), top = Math.ceil(Math.max(1, ...totals) / step) * step;
     const y = v => m.t + ih - v / top * ih;
     const band = iw / cats.length, bw = Math.min(56, band * 0.56);
+    const lStep = Math.max(1, Math.ceil(40 / band)), showL = i => i === cats.length - 1 || ((cats.length - 1 - i) % lStep === 0);
     let g = '';
     for (let t = 0; t <= top + 1e-9; t += step) { const yy = y(t).toFixed(1); g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yy + '" y2="' + yy + '" class="' + (t === 0 ? 'vz-base' : 'vz-grid') + '"/><text x="' + (m.l - 8) + '" y="' + yy + '" class="vz-tick" text-anchor="end" dominant-baseline="middle">' + jint(t) + '</text>'; }
     cats.forEach((c, i) => {
@@ -1150,14 +1174,16 @@
       segs.forEach((s, idx) => {
         const yb = y(acc) - (idx > 0 ? 2 : 0), yt = y(acc + s.v); acc += s.v;
         const hgt = Math.max(0, yb - yt); if (hgt <= 0) return;
-        const tip = c + '　' + names[s.k] + ' ' + jint(s.v) + ' 包｜合計 ' + jint(totals[i]) + ' 包';
+        const tip = c + '　' + names[s.k] + ' ' + jint(s.v) + ' 包' + ((notes && notes[i] && notes[i][s.k]) || '') + '｜合計 ' + jint(totals[i]) + ' 包';
         const attrs = ' class="vz-s' + (s.k + 1) + '" data-tip="' + tip + '" tabindex="0" aria-label="' + tip + '"';
         if (idx === segs.length - 1) { const rr = Math.min(4, hgt, bw / 2);
           g += '<path' + attrs + ' d="M' + x0 + ',' + yb + 'V' + (yt + rr) + 'Q' + x0 + ',' + yt + ' ' + (x0 + rr) + ',' + yt + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + rr) + 'V' + yb + 'Z"/>';
         } else g += '<rect' + attrs + ' x="' + x0 + '" y="' + yt + '" width="' + bw + '" height="' + hgt + '"/>';
       });
-      g += '<text x="' + (x0 + bw / 2) + '" y="' + (y(totals[i]) - 6) + '" class="vz-total" text-anchor="middle">' + jint(totals[i]) + '</text>';
-      g += '<text x="' + (x0 + bw / 2) + '" y="' + (H - 8) + '" class="vz-cat" text-anchor="middle">' + c + '</text>';
+      if (showL(i)) {
+        g += '<text x="' + (x0 + bw / 2) + '" y="' + (y(totals[i]) - 6) + '" class="vz-total" text-anchor="middle">' + jint(totals[i]) + '</text>';
+        g += '<text x="' + (x0 + bw / 2) + '" y="' + (H - 8) + '" class="vz-cat" text-anchor="middle">' + c + '</text>';
+      }
     });
     host.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="' + label + '">' + g + '</svg><div class="vz-tip" hidden></div>';
   }
@@ -1175,7 +1201,7 @@
     const srt = jSorted();
     drawStack('jaChartCum', srt.map(x => jMD(x.r.date)), srt.map(x => [jn(x.r.px), jn(x.r.other), jn(x.r.alpha)]), JNAMES, '累計銷售包數，依通路');
     const wk = jWeekly();
-    drawStack('jaChartWk', wk.map(w => '至 ' + jMD(w.date)), wk.map(w => [w.px || 0, w.other || 0, w.alpha || 0]), JNAMES, '每週新增包數，依通路');
+    drawStack('jaChartWk', wk.map(w => jMD(w.date)), wk.map(w => [w.px || 0, w.other || 0, w.alpha || 0]), JNAMES, '每週新增包數，依通路', wk.map(w => [w.note.px, w.note.other, w.note.alpha]));
     bindTips('jaChartCum'); bindTips('jaChartWk');
   }
   function buildJRows(){
