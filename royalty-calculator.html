@@ -165,13 +165,22 @@
   .vz-grid{ stroke:var(--border); stroke-width:1; }
   .vz-base{ stroke:var(--ink-faint); stroke-width:1; }
   .vz-tick, .vz-cat{ fill:var(--ink-muted); font-size:11.5px; font-variant-numeric:tabular-nums; font-family:var(--font-ui); }
-  .vz-total{ fill:var(--ink); font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; font-family:var(--font-ui); }
-  .vz-s1{ fill:var(--s1); } .vz-s2{ fill:var(--s2); } .vz-s3{ fill:var(--s3); }
-  .vz [data-tip]{ cursor:default; }
-  .vz [data-tip]:hover, .vz [data-tip]:focus{ opacity:.85; outline:none; }
+  .vz-line{ fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+  .vz-tot{ stroke-width:2.5; }
+  .vz-dash{ stroke-dasharray:4 4; stroke-width:1.5; opacity:.75; }
+  .vz-l0{ stroke:var(--ink); } .vz-l1{ stroke:var(--s1); } .vz-l2{ stroke:var(--s2); } .vz-l3{ stroke:var(--s3); }
+  .vz-dot{ stroke:var(--surface); stroke-width:2; }
+  .vz-d0{ fill:var(--ink); } .vz-d1{ fill:var(--s1); } .vz-d2{ fill:var(--s2); } .vz-d3{ fill:var(--s3); }
+  .vz-h0, .vz-h1, .vz-h2, .vz-h3{ fill:var(--surface); stroke-width:2; }
+  .vz-h0{ stroke:var(--ink); } .vz-h1{ stroke:var(--s1); } .vz-h2{ stroke:var(--s2); } .vz-h3{ stroke:var(--s3); }
+  .vz-end{ fill:var(--ink-muted); font-size:11.5px; font-variant-numeric:tabular-nums; font-family:var(--font-ui); }
+  .vz-cross{ stroke:var(--ink-faint); stroke-width:1; stroke-dasharray:3 3; pointer-events:none; }
+  .vz svg:focus{ outline:2px solid var(--ink-faint); outline-offset:2px; border-radius:4px; }
+  .vz-sw{ display:inline-block; width:10px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }
+  .vz-sw0{ background:var(--ink); } .vz-sw1{ background:var(--s1); } .vz-sw2{ background:var(--s2); } .vz-sw3{ background:var(--s3); }
   .vz-legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--ink-muted); }
   .vz-legend span{ display:inline-flex; align-items:center; gap:6px; }
-  .vz-legend i{ width:10px; height:10px; border-radius:2px; display:inline-block; }
+  .vz-legend i{ width:14px; height:3px; border-radius:2px; display:inline-block; }
   .vz-tip{ position:absolute; pointer-events:none; background:var(--surface); color:var(--ink); border:1px solid var(--border); box-shadow:var(--shadow); border-radius:8px; padding:6px 10px; font-size:12.5px; line-height:1.5; white-space:nowrap; z-index:5; }
   .import-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:12px 14px; border:1px dashed var(--border); border-radius:12px; background:var(--surface-2); }
   .import-bar .btn{ cursor:pointer; }
@@ -268,10 +277,10 @@
         <div class="kpi nn"><div class="label">阿爾法 → 娘娘 分潤</div><div class="value num" id="jaNn">—</div><div class="delta" id="jaNnSub">—</div></div>
         <div class="kpi"><div class="label">近三週平均每週增加</div><div class="value num" id="jaPace">—</div><div class="delta" id="jaPaceSub">—</div></div>
       </div>
-      <div class="vz-legend" aria-hidden="true"><span><i style="background:var(--s1)"></i>全聯</span><span><i style="background:var(--s2)"></i>全聯以外</span><span><i style="background:var(--s3)"></i>阿爾法集團</span></div>
+      <div class="vz-legend" aria-hidden="true"><span><i style="background:var(--ink)"></i>合計</span><span><i style="background:var(--s1)"></i>全聯</span><span><i style="background:var(--s2)"></i>全聯以外</span><span><i style="background:var(--s3)"></i>阿爾法集團</span></div>
       <div class="vz-wrap">
-        <figure class="vz-fig"><figcaption>累計銷售包數，依通路<span class="sub">每次回報的截至日；9/30 取自龍鳳 9 月權利金彙整</span></figcaption><div class="vz" id="jaChartCum"></div></figure>
-        <figure class="vz-fig"><figcaption>每期新增包數，依通路<span class="sub">與上一筆回報的差，優先採用回報上的「較上週」</span></figcaption><div class="vz" id="jaChartWk"></div></figure>
+        <figure class="vz-fig"><figcaption>累計銷售包數，依通路<span class="sub">每次回報的截至日；9/30 取自龍鳳 9 月權利金彙整。虛線：中間幾期未回報</span></figcaption><div class="vz" id="jaChartCum"></div></figure>
+        <figure class="vz-fig"><figcaption>每期新增包數，依通路<span class="sub">與上一筆回報的差；空心點含前幾期未分週的量。阿爾法集團只在 9 月出貨一次，不畫</span></figcaption><div class="vz" id="jaChartWk"></div></figure>
       </div>
       <div class="table-wrap">
         <table aria-label="煎餃實際銷售記錄" class="act-table">
@@ -1157,52 +1166,78 @@
     }).filter(w => w.px != null || w.other != null);
   }
   function niceStep(x){ const p = Math.pow(10, Math.floor(Math.log10(Math.max(x, 1)))); const f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
-  function drawStack(hostId, cats, vals, names, label, notes){
+  function drawLines(hostId, xs, series, label){
     const host = $(hostId); if (!host) return; const W = host.clientWidth; if (!W) return;
-    const H = 240, m = { t: 22, r: 8, b: 26, l: 48 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
-    if (!cats.length) { host.innerHTML = '<p class="hint" style="margin:0">尚無資料</p>'; return; }
-    const totals = vals.map(v => v.reduce((a, b) => a + Math.max(0, b || 0), 0));
-    const step = niceStep(Math.max(1, ...totals) / 4), top = Math.ceil(Math.max(1, ...totals) / step) * step;
-    const y = v => m.t + ih - v / top * ih;
-    const band = iw / cats.length, bw = Math.min(56, band * 0.56);
-    const lStep = Math.max(1, Math.ceil(40 / band)), showL = i => i === cats.length - 1 || ((cats.length - 1 - i) % lStep === 0);
+    if (!xs.length) { host.innerHTML = '<p class="hint" style="margin:0">尚無資料</p>'; host.__vz = null; return; }
+    const H = 260, m = { t: 16, r: 92, b: 26, l: 48 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+    const all = []; series.forEach(sr => sr.vals.forEach(v => { if (v != null) all.push(v); }));
+    const step = niceStep(Math.max(1, ...all) / 4), top = Math.ceil(Math.max(1, ...all) / step) * step;
+    const t0 = xs[0].t, t1 = xs[xs.length - 1].t;
+    const X = t => m.l + (t1 === t0 ? iw / 2 : (t - t0) / (t1 - t0) * iw), Y = v => m.t + ih - v / top * ih;
+    const f1 = n => n.toFixed(1);
     let g = '';
-    for (let t = 0; t <= top + 1e-9; t += step) { const yy = y(t).toFixed(1); g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + yy + '" y2="' + yy + '" class="' + (t === 0 ? 'vz-base' : 'vz-grid') + '"/><text x="' + (m.l - 8) + '" y="' + yy + '" class="vz-tick" text-anchor="end" dominant-baseline="middle">' + jint(t) + '</text>'; }
-    cats.forEach((c, i) => {
-      const x0 = m.l + band * i + (band - bw) / 2; let acc = 0;
-      const segs = vals[i].map((v, k) => ({ k, v: Math.max(0, v || 0) })).filter(s => s.v > 0);
-      segs.forEach((s, idx) => {
-        const yb = y(acc) - (idx > 0 ? 2 : 0), yt = y(acc + s.v); acc += s.v;
-        const hgt = Math.max(0, yb - yt); if (hgt <= 0) return;
-        const tip = c + '　' + names[s.k] + ' ' + jint(s.v) + ' 包' + ((notes && notes[i] && notes[i][s.k]) || '') + '｜合計 ' + jint(totals[i]) + ' 包';
-        const attrs = ' class="vz-s' + (s.k + 1) + '" data-tip="' + tip + '" tabindex="0" aria-label="' + tip + '"';
-        if (idx === segs.length - 1) { const rr = Math.min(4, hgt, bw / 2);
-          g += '<path' + attrs + ' d="M' + x0 + ',' + yb + 'V' + (yt + rr) + 'Q' + x0 + ',' + yt + ' ' + (x0 + rr) + ',' + yt + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yt + ' ' + (x0 + bw) + ',' + (yt + rr) + 'V' + yb + 'Z"/>';
-        } else g += '<rect' + attrs + ' x="' + x0 + '" y="' + yt + '" width="' + bw + '" height="' + hgt + '"/>';
+    for (let t = 0; t <= top + 1e-9; t += step) { const yy = f1(Y(t)); g += '<line x1="' + m.l + '" x2="' + (m.l + iw) + '" y1="' + yy + '" y2="' + yy + '" class="' + (t === 0 ? 'vz-base' : 'vz-grid') + '"/><text x="' + (m.l - 8) + '" y="' + yy + '" class="vz-tick" text-anchor="end" dominant-baseline="middle">' + jint(t) + '</text>'; }
+    let lastX = Infinity; const firstX = X(xs[0].t);
+    for (let i = xs.length - 1; i >= 0; i--) { const xx = X(xs[i].t); if (lastX - xx < 36 || (i > 0 && xx - firstX < 36)) continue; lastX = xx;
+      g += '<text x="' + f1(xx) + '" y="' + (H - 8) + '" class="vz-cat" text-anchor="middle">' + xs[i].lab + '</text>'; }
+    const ends = [];
+    series.forEach(sr => {
+      let solid = '', dashed = '', prev = -1, gap = false, dots = '';
+      sr.vals.forEach((v, i) => {
+        if (v == null) { if (prev >= 0) gap = true; return; }
+        const px = f1(X(xs[i].t)), py = f1(Y(v));
+        if (prev < 0) solid += 'M' + px + ',' + py;
+        else if (gap) { dashed += 'M' + f1(X(xs[prev].t)) + ',' + f1(Y(sr.vals[prev])) + 'L' + px + ',' + py; solid += 'M' + px + ',' + py; }
+        else solid += 'L' + px + ',' + py;
+        dots += '<circle cx="' + px + '" cy="' + py + '" r="' + (sr.notes && sr.notes[i] ? 3.5 : 3) + '" class="vz-dot ' + (sr.notes && sr.notes[i] ? 'vz-h' : 'vz-d') + sr.c + '"/>';
+        prev = i; gap = false;
       });
-      if (showL(i)) {
-        g += '<text x="' + (x0 + bw / 2) + '" y="' + (y(totals[i]) - 6) + '" class="vz-total" text-anchor="middle">' + jint(totals[i]) + '</text>';
-        g += '<text x="' + (x0 + bw / 2) + '" y="' + (H - 8) + '" class="vz-cat" text-anchor="middle">' + c + '</text>';
-      }
+      if (dashed) g += '<path d="' + dashed + '" class="vz-line vz-dash vz-l' + sr.c + '"/>';
+      if (solid) g += '<path d="' + solid + '" class="vz-line vz-l' + sr.c + (sr.c === 0 ? ' vz-tot' : '') + '"/>';
+      g += dots;
+      if (prev >= 0) ends.push({ y: Y(sr.vals[prev]), x: X(xs[prev].t), text: sr.name + ' ' + jint(sr.vals[prev]) });
     });
-    host.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" aria-label="' + label + '">' + g + '</svg><div class="vz-tip" hidden></div>';
+    ends.sort((a, b) => a.y - b.y);
+    for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 14) ends[k].y = ends[k - 1].y + 14;
+    const over = ends.length ? ends[ends.length - 1].y - (m.t + ih) : 0;
+    if (over > 0) ends.forEach(en => { en.y -= over; });
+    ends.forEach(en => { g += '<text x="' + f1(en.x + 8) + '" y="' + f1(en.y) + '" class="vz-end" dominant-baseline="middle">' + en.text + '</text>'; });
+    g += '<line class="vz-cross" y1="' + m.t + '" y2="' + (m.t + ih) + '" x1="0" x2="0" visibility="hidden"/>';
+    host.innerHTML = '<svg width="' + W + '" height="' + H + '" role="img" tabindex="0" aria-label="' + label + '，可用左右鍵逐筆查看">' + g + '</svg><div class="vz-tip" hidden></div>';
+    host.__vz = { xs, series, xp: xs.map(p => X(p.t)), m, ih };
+    if (host.dataset.vzBound) return; host.dataset.vzBound = '1';
+    const showAt = i => {
+      const vz = host.__vz; if (!vz) return; i = Math.max(0, Math.min(vz.xs.length - 1, i)); host.__vzi = i;
+      const cross = host.querySelector('.vz-cross'), tip = host.querySelector('.vz-tip'); if (!cross || !tip) return;
+      cross.setAttribute('x1', vz.xp[i]); cross.setAttribute('x2', vz.xp[i]); cross.setAttribute('visibility', 'visible');
+      tip.innerHTML = '<b>' + vz.xs[i].full + '</b>' + vz.series.map(sr => '<br><i class="vz-sw vz-sw' + sr.c + '"></i>' + sr.name + '　' + (sr.vals[i] == null ? '未回報' : jint(sr.vals[i]) + ' 包') + ((sr.notes && sr.notes[i]) || '')).join('');
+      tip.hidden = false;
+      const hb = host.getBoundingClientRect(); let x = vz.xp[i] + 12; if (x + tip.offsetWidth > hb.width) x = vz.xp[i] - 12 - tip.offsetWidth;
+      tip.style.left = Math.max(0, x) + 'px'; tip.style.top = vz.m.t + 'px';
+    };
+    const hide = () => { const c = host.querySelector('.vz-cross'), tip = host.querySelector('.vz-tip'); if (c) c.setAttribute('visibility', 'hidden'); if (tip) tip.hidden = true; };
+    host.addEventListener('mousemove', ev => { const vz = host.__vz; if (!vz) return; const mx = ev.clientX - host.getBoundingClientRect().left;
+      let best = 0; vz.xp.forEach((xv, i) => { if (Math.abs(xv - mx) < Math.abs(vz.xp[best] - mx)) best = i; }); showAt(best); });
+    host.addEventListener('mouseleave', hide);
+    host.addEventListener('focusin', () => showAt(host.__vz ? host.__vz.xs.length - 1 : 0));
+    host.addEventListener('focusout', hide);
+    host.addEventListener('keydown', ev => { if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); showAt((host.__vzi || 0) + (ev.key === 'ArrowLeft' ? -1 : 1)); } });
   }
-  function bindTips(hostId){
-    const host = $(hostId); if (!host || host.dataset.tipBound) return; host.dataset.tipBound = '1';
-    const show = (el, cx, cy) => { const tip = host.querySelector('.vz-tip'); if (!tip) return; tip.textContent = el.getAttribute('data-tip'); tip.hidden = false;
-      const hb = host.getBoundingClientRect(); let x = cx - hb.left + 12, yy = cy - hb.top - 34; x = Math.min(x, hb.width - tip.offsetWidth - 4); tip.style.left = Math.max(0, x) + 'px'; tip.style.top = Math.max(0, yy) + 'px'; };
-    host.addEventListener('mousemove', e => { const el = e.target.closest('[data-tip]'); const tip = host.querySelector('.vz-tip'); if (!el) { if (tip) tip.hidden = true; return; } show(el, e.clientX, e.clientY); });
-    host.addEventListener('mouseleave', () => { const tip = host.querySelector('.vz-tip'); if (tip) tip.hidden = true; });
-    host.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (!el) return; const b = el.getBoundingClientRect(); show(el, b.left + b.width / 2, b.top); });
-    host.addEventListener('focusout', () => { const tip = host.querySelector('.vz-tip'); if (tip) tip.hidden = true; });
-  }
-  const JNAMES = ['全聯', '全聯以外', '阿爾法集團'];
   function drawJCharts(){
-    const srt = jSorted();
-    drawStack('jaChartCum', srt.map(x => jMD(x.r.date)), srt.map(x => [jn(x.r.px), jn(x.r.other), jn(x.r.alpha)]), JNAMES, '累計銷售包數，依通路');
+    const srt = jSorted(), has = v => v != null && v !== '' && !isNaN(+v), nv = v => has(v) ? +v : null;
+    const pt = d => ({ t: jDay(d), lab: jMD(d), full: '截至 ' + d });
+    drawLines('jaChartCum', srt.map(x => pt(x.r.date)), [
+      { name: '合計', c: 0, vals: srt.map(x => has(x.r.px) && has(x.r.other) && has(x.r.alpha) ? +x.r.px + +x.r.other + +x.r.alpha : null) },
+      { name: '全聯', c: 1, vals: srt.map(x => nv(x.r.px)) },
+      { name: '全聯以外', c: 2, vals: srt.map(x => nv(x.r.other)) },
+      { name: '阿爾法集團', c: 3, vals: srt.map(x => nv(x.r.alpha)) },
+    ], '累計銷售包數折線圖，依通路');
     const wk = jWeekly();
-    drawStack('jaChartWk', wk.map(w => jMD(w.date)), wk.map(w => [w.px || 0, w.other || 0, w.alpha || 0]), JNAMES, '每週新增包數，依通路', wk.map(w => [w.note.px, w.note.other, w.note.alpha]));
-    bindTips('jaChartCum'); bindTips('jaChartWk');
+    drawLines('jaChartWk', wk.map(w => pt(w.date)), [
+      { name: '合計', c: 0, vals: wk.map(w => w.px != null && w.other != null ? w.px + w.other + (w.alpha || 0) : null) },
+      { name: '全聯', c: 1, vals: wk.map(w => w.px), notes: wk.map(w => w.note.px) },
+      { name: '全聯以外', c: 2, vals: wk.map(w => w.other), notes: wk.map(w => w.note.other) },
+    ], '每期新增包數折線圖，依通路');
   }
   function buildJRows(){
     const f = (i, k, v, w) => '<td class="num"><input type="number" step="1" data-ji="' + i + '" data-jk="' + k + '" value="' + (v == null ? '' : v) + '" style="width:' + (w || 64) + 'px" aria-label="' + k + '"></td>';
