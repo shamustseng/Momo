@@ -275,7 +275,7 @@
         <div class="kpi lf"><div class="label">累計銷售，最新回報</div><div class="value num" id="jaQty">—</div><div class="delta" id="jaQtySub">—</div></div>
         <div class="kpi lf"><div class="label">龍鳳 → 阿爾法 權利金</div><div class="value num" id="jaRoy">—</div><div class="delta" id="jaRoySub">—</div></div>
         <div class="kpi nn"><div class="label">阿爾法 → 娘娘 分潤</div><div class="value num" id="jaNn">—</div><div class="delta" id="jaNnSub">—</div></div>
-        <div class="kpi"><div class="label">近三週平均每週增加</div><div class="value num" id="jaPace">—</div><div class="delta" id="jaPaceSub">—</div></div>
+        <div class="kpi"><div class="label">近三期平均每期增加</div><div class="value num" id="jaPace">—</div><div class="delta" id="jaPaceSub">—</div></div>
       </div>
       <div class="vz-legend" aria-hidden="true"><span><i style="background:var(--ink)"></i>合計</span><span><i style="background:var(--s1)"></i>全聯</span><span><i style="background:var(--s2)"></i>全聯以外</span><span><i style="background:var(--s3)"></i>阿爾法集團</span></div>
       <div class="vz-wrap">
@@ -295,7 +295,7 @@
         <button class="btn" type="button" id="jApplyLatest">以最新回報帶入下方銷售情境</button>
       </div>
       <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">阿爾法集團的包數是龍鳳出給阿爾法的量。附約規定阿爾法自售每包付娘娘 1.5 元，應以阿爾法實際賣出的量計，表上這部分是上限。「較上週」欄填龍鳳回報上的數字，留空則以前後兩筆相減。</p>
-      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">資料來源：龍鳳 Daniel 每週銷售數據郵件（10/4 起）與 9 月、10 月權利金彙整。10/26 以前的週報只回報全聯；全聯以外通路 10 月合計 1,080 包（經銷商享利 180、展福 120、鋒岱 720、聯倉 60）在 10/31 才首次回報，所以那一期新增量偏高。阿爾法集團 996 包是 9 月出給希塔食品的量。龍鳳彙整的權利金以未稅出廠價計，每包 1.71 元：9 月 NT$2,253.78（全聯 322 包＋希塔食品 996 包），10 月 NT$3,608.10（全聯 1,030 包＋經銷商 1,080 包）。</p>
+      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">資料來源：龍鳳 Daniel 每週銷售數據郵件（10/4 起）與 9 月、10 月權利金彙整。10/26 以前的週報只回報全聯；全聯以外通路 10 月合計 1,080 包（經銷商享利 180、展福 120、鋒岱 720、聯倉 60）在 10/31 才首次回報，所以那一期新增量偏高。阿爾法集團 996 包是 9 月出給希塔食品的量。龍鳳彙整的權利金以未稅出廠價計，每包 1.71 元：9 月 NT$2,253.78（全聯 322 包＋希塔食品 996 包），10 月 NT$3,608.10（全聯 1,030 包＋經銷商 1,080 包）。12/13 回報的全聯以外累計 1,320 包比 12/6 的 2,316 包少了 996 包（正好等於阿爾法集團的包數），龍鳳未說明原因，待確認；表上照回報數字記錄。</p>
     </div>
   </section>
 
@@ -1030,14 +1030,15 @@
     { date:'2026-11-22', stores:826, total:1306, px:1913, pxInc:194, other:2016, otherInc:216, alpha:996 },
     { date:'2026-11-29', stores:824, total:1308, px:2154, pxInc:241, other:2028, otherInc:12, alpha:996 },
     { date:'2026-12-06', stores:817, total:1305, px:2359, pxInc:205, other:2316, otherInc:288, alpha:996 },
+    { date:'2026-12-13', stores:814, total:1307, px:2591, pxInc:232, other:1320, otherInc:null, alpha:996 },
   ];
   try { const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (saved && typeof saved === 'object') state = Object.assign({}, DEFAULTS, saved); } catch(e){}
   if (!Array.isArray(state.reports) || !state.reports.length) state.reports = defaultJReports();
-  if (state.jSeed !== 2) {
+  if (state.jSeed !== 3) {
     const have = new Set(state.reports.map(r => r.date));
     defaultJReports().forEach(r => { if (!have.has(r.date)) state.reports.push(r); });
     state.reports.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    state.jSeed = 2;
+    state.jSeed = 3;
   }
 
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
@@ -1171,12 +1172,13 @@
     if (!xs.length) { host.innerHTML = '<p class="hint" style="margin:0">尚無資料</p>'; host.__vz = null; return; }
     const H = 260, m = { t: 16, r: 92, b: 26, l: 48 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
     const all = []; series.forEach(sr => sr.vals.forEach(v => { if (v != null) all.push(v); }));
-    const step = niceStep(Math.max(1, ...all) / 4), top = Math.ceil(Math.max(1, ...all) / step) * step;
+    const hi = Math.max(1, ...all), lo = Math.min(0, ...all);
+    const step = niceStep((hi - lo) / 4), top = Math.ceil(hi / step) * step, bot = lo < 0 ? -Math.ceil(-lo / step) * step : 0;
     const t0 = xs[0].t, t1 = xs[xs.length - 1].t;
-    const X = t => m.l + (t1 === t0 ? iw / 2 : (t - t0) / (t1 - t0) * iw), Y = v => m.t + ih - v / top * ih;
+    const X = t => m.l + (t1 === t0 ? iw / 2 : (t - t0) / (t1 - t0) * iw), Y = v => m.t + ih - (v - bot) / (top - bot) * ih;
     const f1 = n => n.toFixed(1);
     let g = '';
-    for (let t = 0; t <= top + 1e-9; t += step) { const yy = f1(Y(t)); g += '<line x1="' + m.l + '" x2="' + (m.l + iw) + '" y1="' + yy + '" y2="' + yy + '" class="' + (t === 0 ? 'vz-base' : 'vz-grid') + '"/><text x="' + (m.l - 8) + '" y="' + yy + '" class="vz-tick" text-anchor="end" dominant-baseline="middle">' + jint(t) + '</text>'; }
+    for (let t = bot; t <= top + 1e-9; t += step) { const yy = f1(Y(t)); g += '<line x1="' + m.l + '" x2="' + (m.l + iw) + '" y1="' + yy + '" y2="' + yy + '" class="' + (t === 0 ? 'vz-base' : 'vz-grid') + '"/><text x="' + (m.l - 8) + '" y="' + yy + '" class="vz-tick" text-anchor="end" dominant-baseline="middle">' + jint(t) + '</text>'; }
     let lastX = Infinity; const firstX = X(xs[0].t);
     for (let i = xs.length - 1; i >= 0; i--) { const xx = X(xs[i].t); if (lastX - xx < 36 || (i > 0 && xx - firstX < 36)) continue; lastX = xx;
       g += '<text x="' + f1(xx) + '" y="' + (H - 8) + '" class="vz-cat" text-anchor="middle">' + xs[i].lab + '</text>'; }
@@ -1262,13 +1264,14 @@
     $('jaRoySub').textContent = fmt2(c.per) + ' /包 × ' + jint(state.scope === 'all' ? c.total : c.lf) + ' 包' + (state.scope === 'all' ? '' : '，僅龍鳳通路');
     $('jaNn').textContent = fmt0(c.nn);
     $('jaNnSub').textContent = '龍鳳通路 ' + fmt0(c.nnLf) + ' ＋ 阿爾法通路上限 ' + fmt0(c.nnAl);
-    const wk = jWeekly().slice(-3).map(w => (w.px || 0) + (w.other || 0) + (w.alpha || 0));
+    const wkAll = jWeekly().map(w => (w.px || 0) + (w.other || 0) + (w.alpha || 0));
+    const wk = wkAll.filter(v => v >= 0).slice(-3), skipped = wkAll.slice(-3).some(v => v < 0);
     if (wk.length) {
       const avg = wk.reduce((a, b) => a + b, 0) / wk.length;
       const days = Math.max(0, Math.round((jDay('2027-08-31') - jDay(L.date)) / JDAY));
       const proj = c.total + avg / 7 * days, left = state.ordered - proj;
       $('jaPace').textContent = jint(avg) + ' 包';
-      $('jaPaceSub').textContent = '照此速度到 2027/08/31 約累計 ' + jint(proj) + ' 包' + (left > 0 ? '，首批約剩 ' + jint(left) + ' 包' : '，首批可售完');
+      $('jaPaceSub').textContent = (skipped ? '略過累計減少的期別。' : '') + '照此速度到 2027/08/31 約累計 ' + jint(proj) + ' 包' + (left > 0 ? '，首批約剩 ' + jint(left) + ' 包' : '，首批可售完');
     } else { $('jaPace').textContent = '—'; $('jaPaceSub').textContent = '至少需要一筆「較上週」數字'; }
     drawJCharts();
   }
