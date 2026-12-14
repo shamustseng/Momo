@@ -1325,7 +1325,11 @@
   const $ = id => document.getElementById(id);
   const D = { target:20000, sold:20000, price:32, retail:59, vat:5, rate:5, lwShare:25, dispose:0, launch:'2026-12-04' };
   // 龍鳳 12/8 更正：先前 12/6 的數字（全聯 771、全聯以外 4,375）有誤，已撤回
-  const defaultReports = () => [{ date:'2026-12-08', stores:1010, total:1305, px:1040, other:2375, alpha:null }];
+  // 12/13：龍鳳說明全聯以外的數字曾與全聯代送商重複計算，已扣除
+  const defaultReports = () => [
+    { date:'2026-12-08', stores:1010, total:1305, px:1040, other:2375, alpha:null },
+    { date:'2026-12-13', stores:1014, total:1307, px:2195, other:2375, alpha:null },
+  ];
   const fresh = () => Object.assign({}, D, { reports: defaultReports() });
   const IDS = { dTarget:'target', dSold:'sold', dPrice:'price', dRetail:'retail', dVat:'vat', dRate:'rate', dLwShare:'lwShare', dDispose:'dispose' };
   const KEY = 'danjiao-royalty-v4', OLD_KEY = 'danjiao-royalty-v3';
@@ -1339,12 +1343,12 @@
     }
     if (v && typeof v === 'object') { s = Object.assign(fresh(), v); if (!Array.isArray(s.reports) || !s.reports.length) s.reports = defaultReports(); }
   } catch(e){}
-  if (s.dSeed !== 2) {
+  if (s.dSeed !== 3) {
     // drop the withdrawn 12/6 report if it is still the seeded one, then add the corrected 12/8 report
     s.reports = s.reports.filter(r => !(r.date === '2026-12-06' && +r.px === 771 && +r.other === 4375));
     defaultReports().forEach(d => { if (!s.reports.some(r => r.date === d.date)) s.reports.push(d); });
     s.reports.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    s.dSeed = 2;
+    s.dSeed = 3;
   }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
   const fmt0 = n => 'NT$ ' + (Math.round(n) || 0).toLocaleString('zh-TW');
