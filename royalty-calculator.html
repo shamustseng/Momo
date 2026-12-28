@@ -566,6 +566,7 @@
   <section class="card" id="dActualCard">
     <h2>實際銷售記錄</h2>
     <p class="sub">龍鳳每週回報的累計銷量。每次回報新增一列，填入累計包數，權利金與撈王分潤依上方參數自動計算。回報以包計，視同 1 盒。權利金的基準是龍鳳當期出廠出貨且未退回的盒數，回報若是終端銷售量會有差距。</p>
+      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">龍鳳說明全聯以外的數字曾與全聯代送商重複計算：12/13 回報 2,375 盒，12/27 回報 0 盒。12/20 的週報未取得，全聯 4,477 盒由 12/27 的 7,836 盒減「較上週 +3,359」推得，全聯以外與店數留空，該列合計只含全聯。</p>
     <div class="card-body">
       <div class="kpi-grid" aria-label="最新回報">
         <div class="kpi lf"><div class="label">累計銷量，最新回報</div><div class="value num" id="daQty">—</div><div class="delta" id="daQtySub">—</div></div>
@@ -1331,6 +1332,8 @@
   const defaultReports = () => [
     { date:'2026-12-08', stores:1010, total:1305, px:1040, other:2375, alpha:null },
     { date:'2026-12-13', stores:1014, total:1307, px:2195, other:2375, alpha:null },
+    { date:'2026-12-20', stores:null, total:null, px:4477, other:null, alpha:null },
+    { date:'2026-12-27', stores:964, total:1309, px:7836, other:0, alpha:null },
   ];
   const fresh = () => Object.assign({}, D, { reports: defaultReports() });
   const IDS = { dTarget:'target', dSold:'sold', dPrice:'price', dRetail:'retail', dVat:'vat', dRate:'rate', dLwShare:'lwShare', dDispose:'dispose' };
@@ -1345,12 +1348,12 @@
     }
     if (v && typeof v === 'object') { s = Object.assign(fresh(), v); if (!Array.isArray(s.reports) || !s.reports.length) s.reports = defaultReports(); }
   } catch(e){}
-  if (s.dSeed !== 3) {
+  if (s.dSeed !== 4) {
     // drop the withdrawn 12/6 report if it is still the seeded one, then add the corrected 12/8 report
     s.reports = s.reports.filter(r => !(r.date === '2026-12-06' && +r.px === 771 && +r.other === 4375));
     defaultReports().forEach(d => { if (!s.reports.some(r => r.date === d.date)) s.reports.push(d); });
     s.reports.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    s.dSeed = 3;
+    s.dSeed = 4;
   }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch(e){} };
   const fmt0 = n => 'NT$ ' + (Math.round(n) || 0).toLocaleString('zh-TW');
