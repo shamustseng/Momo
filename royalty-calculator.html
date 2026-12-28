@@ -295,7 +295,7 @@
         <button class="btn" type="button" id="jApplyLatest">以最新回報帶入下方銷售情境</button>
       </div>
       <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">阿爾法集團的包數是龍鳳出給阿爾法的量。附約規定阿爾法自售每包付娘娘 1.5 元，應以阿爾法實際賣出的量計，表上這部分是上限。「較上週」欄填龍鳳回報上的數字，留空則以前後兩筆相減。</p>
-      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">資料來源：龍鳳 Daniel 每週銷售數據郵件（10/4 起）與 9 月、10 月權利金彙整。10/26 以前的週報只回報全聯；全聯以外通路 10 月合計 1,080 包（經銷商享利 180、展福 120、鋒岱 720、聯倉 60）在 10/31 才首次回報，所以那一期新增量偏高。阿爾法集團 996 包是 9 月出給希塔食品的量。龍鳳彙整的權利金以未稅出廠價計，每包 1.71 元：9 月 NT$2,253.78（全聯 322 包＋希塔食品 996 包），10 月 NT$3,608.10（全聯 1,030 包＋經銷商 1,080 包）。12/13 回報的全聯以外累計 1,320 包比 12/6 的 2,316 包少了 996 包（正好等於阿爾法集團的包數），龍鳳未說明原因，待確認；表上照回報數字記錄。</p>
+      <p class="hint" style="font-size:12px;color:var(--ink-faint);margin:0">資料來源：龍鳳 Daniel 每週銷售數據郵件（10/4 起）與 9 月、10 月權利金彙整。10/26 以前的週報只回報全聯；全聯以外通路 10 月合計 1,080 包（經銷商享利 180、展福 120、鋒岱 720、聯倉 60）在 10/31 才首次回報，所以那一期新增量偏高。阿爾法集團 996 包是 9 月出給希塔食品的量。龍鳳彙整的權利金以未稅出廠價計，每包 1.71 元：9 月 NT$2,253.78（全聯 322 包＋希塔食品 996 包），10 月 NT$3,608.10（全聯 1,030 包＋經銷商 1,080 包）。12/13 回報的全聯以外累計 1,320 包比 12/6 的 2,316 包少了 996 包（正好等於阿爾法集團的包數），龍鳳未說明原因，待確認；表上照回報數字記錄。12/27 再降到 1,104 包。12/20 的週報未取得，全聯 2,837 包是由 12/27 的 3,050 包減「較上週 +213」推得，全聯以外與店數留空。</p>
     </div>
   </section>
 
@@ -1031,14 +1031,16 @@
     { date:'2026-11-29', stores:824, total:1308, px:2154, pxInc:241, other:2028, otherInc:12, alpha:996 },
     { date:'2026-12-06', stores:817, total:1305, px:2359, pxInc:205, other:2316, otherInc:288, alpha:996 },
     { date:'2026-12-13', stores:814, total:1307, px:2591, pxInc:232, other:1320, otherInc:null, alpha:996 },
+    { date:'2026-12-20', stores:null, total:null, px:2837, pxInc:null, other:null, otherInc:null, alpha:996 },
+    { date:'2026-12-27', stores:798, total:1309, px:3050, pxInc:213, other:1104, otherInc:null, alpha:996 },
   ];
   try { const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (saved && typeof saved === 'object') state = Object.assign({}, DEFAULTS, saved); } catch(e){}
   if (!Array.isArray(state.reports) || !state.reports.length) state.reports = defaultJReports();
-  if (state.jSeed !== 3) {
+  if (state.jSeed !== 4) {
     const have = new Set(state.reports.map(r => r.date));
     defaultJReports().forEach(r => { if (!have.has(r.date)) state.reports.push(r); });
     state.reports.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    state.jSeed = 3;
+    state.jSeed = 4;
   }
 
   function save(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){} }
